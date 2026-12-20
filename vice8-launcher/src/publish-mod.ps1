@@ -9,14 +9,16 @@ foreach ($item in (Get-ChildItem -LiteralPath $mods -Recurse -File)) {
     $replace = Test-Path -LiteralPath $target
     if ($replace) {
         if (!$binary) { continue }
-        if ($relative -notin $owned -or $item.Name -in 'Kerosene.asi','ViceHook.dll') {
-            throw "Existing mod protected: $relative"
+        if ($item.Name -ieq 'ViceHook.dll' -and $repo -ine '0x000NULL/vicehook') {
+            continue
         }
     }
     $plan += [pscustomobject]@{source=$item.FullName;target=$target;relative=$relative;replace=$replace}
 }
-if (!$plan.Count) { throw 'No new mod files. Existing files preserved.' }
-$done = @()
+if (!$plan.Count) {
+    # All binaries/configs already exist in mods folder; treat as up-to-date.
+    $done = @()
+} else {
 try {
     foreach ($entry in $plan) {
         $folder = Split-Path -Parent $entry.target
@@ -45,4 +47,5 @@ try {
 }
 foreach ($entry in $done) {
     if ($entry.previous) { Remove-Item -LiteralPath $entry.previous -ErrorAction SilentlyContinue }
+}
 }
