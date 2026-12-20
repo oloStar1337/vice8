@@ -566,7 +566,7 @@
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.0</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.1</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -962,17 +962,17 @@ function renderFields() {
   const grid = document.getElementById("fieldsGrid");
   const vm = VAL_MAP[state.lang];
   grid.innerHTML = FIELD_DEFS.map(([key, ru, en, opts]) => {
-    const cur = state.settings[key] || opts[0];
+    const cur = state.settings[key] ?? "";
     const allOpts = opts.includes(cur) ? opts : [...opts, cur];
     const label = state.lang === "en" ? en : ru;
-    const options = allOpts.map(v => `<option value="${v}" ${v === cur ? "selected" : ""}>${vm[v] || v}</option>`).join("");
+    const options = allOpts.map(v => `<option value="${v}" ${v === cur ? "selected" : ""}>${vm[v] || v || "—"}</option>`).join("");
     return `<div class="field"><label>${label}</label><select data-key="${key}">${options}</select></div>`;
   }).join("");
 }
 
 function collectSettings() {
   const out = {};
-  document.querySelectorAll("#fieldsGrid select[data-key]").forEach(s => { out[s.dataset.key] = s.value; });
+  document.querySelectorAll("#fieldsGrid select[data-key]").forEach(s => { if (s.value && s.value !== state.settings[s.dataset.key]) out[s.dataset.key] = s.value; });
   return out;
 }
 

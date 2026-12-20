@@ -3,12 +3,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn find_tool(name: &str) -> PathBuf {
-    let local = PathBuf::from(r"d:\Games\Grand Theft Auto VI\dev\toolchain\llvm\bin").join(name);
-    if local.is_file() {
-        local
-    } else {
-        PathBuf::from(name)
-    }
+    env::var_os("LLVM_BIN").map(PathBuf::from).map(|p|p.join(name)).unwrap_or_else(||PathBuf::from(name))
 }
 
 fn main() {

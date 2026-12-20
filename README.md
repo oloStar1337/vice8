@@ -6,9 +6,17 @@ High-performance Windows D3D12 compatibility layer and **native Rust WebView2 la
 
 > **Disclaimer:** This repository contains **NO game files**, **NO copyrighted assets**, **NO saves**, and **NO proprietary third-party DLLs**. Users must supply their own legally obtained files.
 
-## Highlights (v1.2.0)
+## Install v1.2.1 on Windows x64
 
-- **Native Rust WebView2 Launcher (`vice8-launcher/`, ~1.55 MB):**
+1. Download the [launcher update ZIP](https://github.com/oloStar1337/vice8/releases/download/v1.2.1/VICE8-v1.2.1-win64-zen4.zip). Extract it into a writable folder. For v1.2.0, extract alongside the existing bin folder. Keep your backups. Do not mix different runner builds.
+2. Run setup.cmd and select your existing game executable. Setup checks the SHA-256 of the unchanged v1.2.0 Zen 4 runner. If it is missing, setup asks before downloading the previous release from this repository and verifies both the archive and the runner. Offline users can supply the original bin/vice8.exe instead.
+3. Open vice8/vice8-launcher.exe. The old launcher at the folder root is obsolete. Keep dev and vice8 together. WebView2 Runtime is required. Install Python 3.14 for the optional telemetry reports. The game and third-party runtime libraries are not included.
+
+This patch improves backup verification, save import and restore, settings, mod installation, run labels and update detection. The runner and shaders have not changed. The previous release must remain available for automatic setup.
+
+## Highlights
+
+- **Native Rust WebView2 Launcher (`vice8-launcher/`):**
   - Built with `tao` + `wry` on system Edge WebView2 — zero `node_modules`, zero console flash, instant startup.
   - Custom italic **`VI`** brand mark and embedded multi-size Windows icon (`256 → 16 px` PE resource + window icon).
   - Pure theme-reactive CSS aurora backdrop with subtle grid and `VI` watermark (no background photos).
@@ -43,12 +51,13 @@ High-performance Windows D3D12 compatibility layer and **native Rust WebView2 la
 # Runner (Zen 4 / MSVC)
 cargo build --release --package vice8
 
-# Native WebView2 Launcher (~1.55 MB)
+# Native WebView2 Launcher
+# Provide llvm-rc and llvm-cvtres on PATH or set LLVM_BIN.
 cd vice8-launcher
 cargo build --release
 ```
 
-## Verification
+## Previous verification (v1.2.0)
 
 - `cargo check --workspace` & `--features diagnostics`: **0 errors**
 - Unit tests (`RUST_TEST_THREADS=1`): **1,167 passed, 0 failed**

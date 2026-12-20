@@ -3,6 +3,14 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.1] - 2026-12-20
+
+- Bundle launch support scripts and a setup wizard for the existing Zen 4 runner.
+- Verify ZIP backups before replacing saves. Stage imports and restore the old directory if the swap fails.
+- Preserve the mod disable flag, existing mod settings and protected binaries. Validate version comparisons and settings writes.
+- Label runs by verified build or binary hash. Support both live bridge port variables.
+- No runner, shader or game content changes.
+
 ## [2026.12.06-amd-4.3-test1] – 2026-12-06 (pre-release)
 
 Test build for AMD Radeon RX 6000 (RDNA 2), on top of 2026.12.05-amd-4.2. Shader recompile: yes.

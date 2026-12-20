@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::fs;
 use std::os::windows::process::CommandExt;
@@ -12,11 +12,11 @@ use tao::dpi::{LogicalPosition, LogicalSize};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Icon, WindowBuilder};
-use wry::http::{header, Response};
 use wry::WebViewBuilder;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const CURRENT_VERSION: &str = "1.2.0";
+mod saves;
+const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 const REPO_SLUG: &str = "oloStar1337/vice8";
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
@@ -50,7 +50,6 @@ struct Paths {
     lang_file: PathBuf,
     mods_toggle_file: PathBuf,
     mods_dir: PathBuf,
-    coast_png: PathBuf,
     gpu_ps1: PathBuf,
     metrics_py: PathBuf,
     launch_ps1: PathBuf,
@@ -73,7 +72,7 @@ impl Paths {
         } else if exe_dir.parent().is_some_and(|p| p.join("dev").is_dir()) {
             exe_dir.parent().unwrap().to_path_buf()
         } else {
-            PathBuf::from(r"d:\Games\Grand Theft Auto VI")
+            exe_dir.clone()
         };
         let dev = root.join("dev");
         let vice8 = root.join("vice8");
@@ -87,16 +86,22 @@ impl Paths {
             lang_file: launcher_dir.join("lang.txt"),
             mods_toggle_file: launcher_dir.join("mods_enabled.txt"),
             mods_dir: vice8.join("mods"),
-            coast_png: launcher_dir.join("coast.png"),
             gpu_ps1: launcher_dir.join("gpu.ps1"),
             metrics_py: launcher_dir.join("metrics.py"),
             launch_ps1: dev.join("launch-dev-4.7.ps1"),
             cleaner_ps1: dev.join("vram-cleaner.ps1"),
             prepare_log: vice8.join("logs").join("prepare-shaders.log"),
-            drawn_pipelines: vice8.join("cache").join("pipelines").join("drawn-pipelines.txt"),
+            drawn_pipelines: vice8
+                .join("cache")
+                .join("pipelines")
+                .join("drawn-pipelines.txt"),
             saves_dir: vice8.join("data").join("7952987A").join("saves"),
             save_backups_dir: vice8.join("save-backups"),
-            game_exe: root.join("Game").join("game_scarlett_master.exe"),
+            game_exe: fs::read_to_string(vice8.join("game-dir.txt"))
+                .ok()
+                .map(|s|PathBuf::from(s.trim_start_matches('\u{feff}').trim()))
+                .unwrap_or_else(||root.join("Game"))
+                .join("game_scarlett_master.exe"),
             _root: root,
             dev,
             vice8,
@@ -107,7 +112,11 @@ impl Paths {
 
 fn find_python() -> String {
     if let Ok(local) = std::env::var("LOCALAPPDATA") {
-        let p = PathBuf::from(local).join("Programs").join("Python").join("Python314").join("python.exe");
+        let p = PathBuf::from(local)
+            .join("Programs")
+            .join("Python")
+            .join("Python314")
+            .join("python.exe");
         if p.is_file() {
             return p.to_string_lossy().into_owned();
         }
@@ -116,18 +125,22 @@ fn find_python() -> String {
 }
 
 fn read_ini(path: &Path) -> HashMap<String, String> {
-    let mut map = HashMap::new();
+    let map = HashMap::new();
     let Ok(text) = fs::read_to_string(path) else {
         return map;
     };
-    for line in text.lines() {
+    parse_ini(&text)
+}
+fn parse_ini(text: &str) -> HashMap<String, String> {
+    let mut map = HashMap::new();
+    for line in text.trim_start_matches('\u{feff}').lines() {
         let t = line.trim();
         if t.is_empty() || t.starts_with('#') || t.starts_with(';') || t.starts_with('[') {
             continue;
         }
         if let Some((k, v)) = t.split_once('=') {
             let clean_v = v.split(['#', ';']).next().unwrap_or("").trim();
-            map.insert(k.trim().to_string(), clean_v.to_string());
+            map.insert(k.trim().to_ascii_lowercase(), clean_v.to_string());
         }
     }
     map
@@ -137,6 +150,7 @@ fn update_ini_text(orig: &str, updates: &[(String, String)]) -> String {
     let eol = if orig.contains("\r\n") { "\r\n" } else { "\n" };
     let mut lines: Vec<String> = orig.split(eol).map(|s| s.to_string()).collect();
     for (k, v) in updates {
+        let mut matched = false;
         for line in &mut lines {
             let t = line.trim_start();
             if t.starts_with('#') || t.starts_with(';') || t.starts_with('[') {
@@ -144,7 +158,11 @@ fn update_ini_text(orig: &str, updates: &[(String, String)]) -> String {
             }
             if let Some(eq_idx) = line.find('=') {
                 let key_part = line[..eq_idx].trim();
-                if key_part == k {
+                if key_part
+                    .trim_start_matches('\u{feff}')
+                    .trim()
+                    .eq_ignore_ascii_case(k)
+                {
                     let prefix = &line[..=eq_idx];
                     let after = &line[eq_idx + 1..];
                     let lead_ws: String = after.chars().take_while(|c| c.is_whitespace()).collect();
@@ -158,17 +176,30 @@ fn update_ini_text(orig: &str, updates: &[(String, String)]) -> String {
                         String::new()
                     };
                     *line = format!("{prefix}{lead_ws}{v}{tail}");
-                    break;
+                    matched = true;
                 }
             }
+        }
+        if !matched {
+            let at = lines.len() - usize::from(lines.last().is_some_and(String::is_empty));
+            lines.insert(at, format!("{k} = {v}"));
         }
     }
     lines.join(eol)
 }
 
 fn run_ps(script: &str) -> Result<String, String> {
+    let script = format!(
+        "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $ErrorActionPreference='Stop'; {script}"
+    );
     let out = Command::new("powershell.exe")
-        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script])
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("powershell failed: {e}"))?;
@@ -187,7 +218,7 @@ fn is_runner_busy() -> bool {
         ])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
-    matches!(out, Ok(o) if String::from_utf8_lossy(&o.stdout).trim() == "1")
+    !matches!(out, Ok(o) if o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "0")
 }
 
 fn read_prepared_shaders(log: &Path) -> Option<u64> {
@@ -225,7 +256,9 @@ fn recent_peak_vram(runs_dir: &Path) -> u64 {
         for line in text.lines().skip(1) {
             let cols: Vec<&str> = line.split(',').collect();
             if cols.len() >= 3 {
-                if let (Ok(elapsed), Ok(ded)) = (cols[1].trim().parse::<f64>(), cols[2].trim().parse::<f64>()) {
+                if let (Ok(elapsed), Ok(ded)) =
+                    (cols[1].trim().parse::<f64>(), cols[2].trim().parse::<f64>())
+                {
                     if elapsed > 45.0 && ded > peak {
                         peak = ded;
                     }
@@ -247,8 +280,16 @@ fn get_vram_json(p: &Paths) -> Value {
     match run_ps(&script) {
         Ok(out) => {
             let mut v: Value = serde_json::from_str(&out).unwrap_or_else(|_| json!({}));
-            let peak = if is_runner_busy() { 0 } else { recent_peak_vram(&p.runs_dir) };
-            let raw_gpu = v.get("gpu").and_then(Value::as_str).unwrap_or("GPU").to_string();
+            let peak = if is_runner_busy() {
+                0
+            } else {
+                recent_peak_vram(&p.runs_dir)
+            };
+            let raw_gpu = v
+                .get("gpu")
+                .and_then(Value::as_str)
+                .unwrap_or("GPU")
+                .to_string();
             let short_gpu = raw_gpu
                 .replace("AMD Radeon ", "")
                 .replace("NVIDIA GeForce ", "")
@@ -260,7 +301,9 @@ fn get_vram_json(p: &Paths) -> Value {
             v["busy"] = json!(is_runner_busy());
             v
         }
-        Err(e) => json!({ "error": e, "used": 0, "total": 0, "peak": 0, "gpu_short": "GPU", "busy": is_runner_busy() }),
+        Err(e) => {
+            json!({ "error": e, "used": 0, "total": 0, "peak": 0, "gpu_short": "GPU", "busy": is_runner_busy() })
+        }
     }
 }
 
@@ -311,7 +354,14 @@ fn get_state_json(p: &Paths) -> Value {
         .filter(|s| matches!(s.as_str(), "ru" | "en"))
         .unwrap_or_else(|| "ru".to_string());
     let has_backup = p.backup_dir.is_dir()
-        && fs::read_dir(&p.backup_dir).map(|mut r| r.next().is_some()).unwrap_or(false);
+        && fs::read_dir(&p.backup_dir)
+            .map(|r| {
+                r.flatten().any(|e| {
+                    e.path().join("settings.ini").is_file()
+                        && e.path().join("options.ini").is_file()
+                })
+            })
+            .unwrap_or(false);
     json!({
         "version": CURRENT_VERSION,
         "repo": REPO_SLUG,
@@ -324,6 +374,42 @@ fn get_state_json(p: &Paths) -> Value {
     })
 }
 
+fn write_ini_or_manifest(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let tmp = path.with_extension(format!("{}.tmp", saves::id()));
+    let mut file = fs::File::create_new(&tmp)?;
+    let result = file
+        .write_all(text.as_bytes())
+        .and_then(|_| file.sync_all());
+    drop(file);
+    let result = result.and_then(|_| fs::rename(&tmp, path));
+    if result.is_err() {
+        let _ = fs::remove_file(tmp);
+    }
+    result
+}
+fn write_pair(first: &Path, second: &Path, a: &str, b: &str) -> Result<(), String> {
+    let old = fs::read_to_string(first).map_err(|e| e.to_string())?;
+    write_ini_or_manifest(first, a).map_err(|e| e.to_string())?;
+    if let Err(e) = write_ini_or_manifest(second, b) {
+        write_ini_or_manifest(first, &old)
+            .map_err(|r| format!("Settings failed: {e}, rollback failed: {r}"))?;
+        return Err(e.to_string());
+    }
+    Ok(())
+}
+
+#[test]
+fn ini_roundtrip() {
+    let orig = "\u{feff}FPS = 20 ; old\r\nfps=25\r\n";
+    let out = update_ini_text(
+        orig,
+        &[("fps".into(), "60".into()), ("missing".into(), "on".into())],
+    );
+    assert_eq!(out, "\u{feff}FPS = 60 ; old\r\nfps=60\r\nmissing = on\r\n");
+    assert_eq!(parse_ini(&out)["fps"], "60");
+}
+
 fn save_settings(p: &Paths, data: &Value) -> Result<Value, String> {
     if is_runner_busy() {
         return Err("Runner is currently active.".to_string());
@@ -331,11 +417,35 @@ fn save_settings(p: &Paths, data: &Value) -> Result<Value, String> {
     let map = data.as_object().ok_or("Invalid settings object")?;
     let opt_orig = fs::read_to_string(&p.opt_ini).map_err(|e| format!("read opt: {e}"))?;
     let game_orig = fs::read_to_string(&p.game_ini).map_err(|e| format!("read settings: {e}"))?;
-    let game_keys = ["frame_generation", "upscaler_mode", "upscaler_sharpening", "texture_detail", "motion_blur"];
+    let game_keys = [
+        "frame_generation",
+        "upscaler_mode",
+        "upscaler_sharpening",
+        "texture_detail",
+        "motion_blur",
+    ];
     let mut opt_upd = Vec::new();
     let mut game_upd = Vec::new();
     for (k, v) in map {
-        let Some(vs) = v.as_str() else { continue };
+        let vs = v.as_str().ok_or("Invalid setting")?;
+        if vs.contains(['\r', '\n', '#', ';'])
+            || (!game_keys.contains(&k.as_str())
+                && !matches!(
+                    k.as_str(),
+                    "frame_rate"
+                        | "stream_budget"
+                        | "anisotropy"
+                        | "rt_fast_trace"
+                        | "list_priority"
+                        | "thin_boost"
+                        | "dstorage_yield_ms"
+                        | "alias_tiled"
+                        | "even_pacing"
+                        | "perf_overlay"
+                ))
+        {
+            return Err(format!("Invalid setting {k}"));
+        }
         if game_keys.contains(&k.as_str()) {
             game_upd.push((k.clone(), vs.to_string()));
         } else {
@@ -346,19 +456,23 @@ fn save_settings(p: &Paths, data: &Value) -> Result<Value, String> {
     let game_new = update_ini_text(&game_orig, &game_upd);
 
     // Guard: FG 2x requires keep_srv_layout = off
-    let fg_2x = game_new.lines().any(|l| l.trim().starts_with("frame_generation") && l.contains("2x"));
-    let srv_off = opt_new.lines().any(|l| l.trim().starts_with("keep_srv_layout") && l.contains("off"));
+    let fg_2x = parse_ini(&game_new)
+        .get("frame_generation")
+        .is_some_and(|s| s.eq_ignore_ascii_case("2x"));
+    let srv_off = parse_ini(&opt_new)
+        .get("keep_srv_layout")
+        .is_some_and(|s| s.eq_ignore_ascii_case("off"));
     if fg_2x && !srv_off {
         return Err("FG 2x requires keep_srv_layout = off.".to_string());
     }
 
-    let stamp = run_ps("Get-Date -Format 'yyyyMMdd-HHmmssfff'").unwrap_or_else(|_| "backup".to_string());
+    let stamp = run_ps("Get-Date -Format 'yyyyMMdd-HHmmssfff'")?;
     let bdir = p.backup_dir.join(stamp);
-    fs::create_dir_all(&bdir).map_err(|e| format!("mkdir backup: {e}"))?;
-    let _ = fs::write(bdir.join("options.ini"), &opt_orig);
-    let _ = fs::write(bdir.join("settings.ini"), &game_orig);
-    fs::write(&p.opt_ini, &opt_new).map_err(|e| format!("write opt: {e}"))?;
-    fs::write(&p.game_ini, &game_new).map_err(|e| format!("write settings: {e}"))?;
+    fs::create_dir_all(&p.backup_dir).map_err(|e| e.to_string())?;
+    fs::create_dir(&bdir).map_err(|e| format!("mkdir backup: {e}"))?;
+    fs::write(bdir.join("options.ini"), &opt_orig).map_err(|e| e.to_string())?;
+    fs::write(bdir.join("settings.ini"), &game_orig).map_err(|e| e.to_string())?;
+    write_pair(&p.opt_ini, &p.game_ini, &opt_new, &game_new)?;
     Ok(get_state_json(p))
 }
 
@@ -370,14 +484,15 @@ fn restore_settings(p: &Paths) -> Result<Value, String> {
         .map_err(|_| "No backups found.".to_string())?
         .flatten()
         .map(|e| e.path())
-        .filter(|d| d.is_dir())
+        .filter(|d| d.join("options.ini").is_file() && d.join("settings.ini").is_file())
         .collect();
     dirs.sort();
     let latest = dirs.pop().ok_or("No backups found.")?;
-    let opt = fs::read_to_string(latest.join("options.ini")).map_err(|e| format!("read backup opt: {e}"))?;
-    let game = fs::read_to_string(latest.join("settings.ini")).map_err(|e| format!("read backup settings: {e}"))?;
-    fs::write(&p.opt_ini, opt).map_err(|e| format!("write opt: {e}"))?;
-    fs::write(&p.game_ini, game).map_err(|e| format!("write settings: {e}"))?;
+    let opt = fs::read_to_string(latest.join("options.ini"))
+        .map_err(|e| format!("read backup opt: {e}"))?;
+    let game = fs::read_to_string(latest.join("settings.ini"))
+        .map_err(|e| format!("read backup settings: {e}"))?;
+    write_pair(&p.opt_ini, &p.game_ini, &opt, &game)?;
     Ok(get_state_json(p))
 }
 
@@ -390,7 +505,11 @@ fn list_runs(p: &Paths) -> Value {
         .map(|e| e.path())
         .filter(|d| d.is_dir() && d.join("play.log.err").is_file())
         .map(|d| {
-            let name = d.file_name().unwrap_or_default().to_string_lossy().to_string();
+            let name = d
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .to_string();
             json!({ "name": name, "path": d.to_string_lossy() })
         })
         .collect();
@@ -401,7 +520,13 @@ fn list_runs(p: &Paths) -> Value {
 fn get_run_metrics(p: &Paths, path_str: &str) -> Result<Value, String> {
     let py = find_python();
     let out = Command::new(py)
-        .args(["-B", "-X", "utf8", &p.metrics_py.to_string_lossy(), path_str])
+        .args([
+            "-B",
+            "-X",
+            "utf8",
+            &p.metrics_py.to_string_lossy(),
+            path_str,
+        ])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("metrics.py failed: {e}"))?;
@@ -423,10 +548,11 @@ fn pc_check_json(p: &Paths) -> Value {
     let opt = read_ini(&p.opt_ini);
     let game = read_ini(&p.game_ini);
     let vram = get_vram_json(p);
+    let drive = p.vice8.to_string_lossy().chars().next().filter(char::is_ascii_alphabetic).unwrap_or('?');
     let sys_script = r#"
 $os = Get-CimInstance Win32_OperatingSystem
 $pf = Get-CimInstance Win32_PageFileUsage | Select-Object -First 1
-$d = Get-PSDrive D -ErrorAction SilentlyContinue
+$d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
 @{
   ram_gb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
   pf_name = if($pf){[string]$pf.Name}else{''}
@@ -435,7 +561,7 @@ $d = Get-PSDrive D -ErrorAction SilentlyContinue
   d_free_gb = if($d){[math]::Round($d.Free / 1GB, 1)}else{0}
 } | ConvertTo-Json -Compress
 "#;
-    let sys: Value = run_ps(sys_script)
+    let sys: Value = run_ps(&sys_script.replace("__DRIVE__", &drive.to_string()))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_else(|| json!({}));
@@ -446,11 +572,23 @@ $d = Get-PSDrive D -ErrorAction SilentlyContinue
     let d_free = sys["d_free_gb"].as_f64().unwrap_or(0.0);
     let shaders = read_prepared_shaders(&p.prepare_log).unwrap_or(0);
     let drawn_ok = p.drawn_pipelines.is_file();
-    let keep_srv = opt.get("keep_srv_layout").map(String::as_str).unwrap_or("off");
+    let keep_srv = opt
+        .get("keep_srv_layout")
+        .map(String::as_str)
+        .unwrap_or("off");
     let alias_tiled = opt.get("alias_tiled").map(String::as_str).unwrap_or("on");
-    let gi = game.get("global_illumination_quality").map(String::as_str).unwrap_or("?");
-    let mirror = game.get("mirror_quality").map(String::as_str).unwrap_or("?");
-    let vhd = game.get("vehicle_hd_count").map(String::as_str).unwrap_or("?");
+    let gi = game
+        .get("global_illumination_quality")
+        .map(String::as_str)
+        .unwrap_or("?");
+    let mirror = game
+        .get("mirror_quality")
+        .map(String::as_str)
+        .unwrap_or("?");
+    let vhd = game
+        .get("vehicle_hd_count")
+        .map(String::as_str)
+        .unwrap_or("?");
     let game_ok = p.game_exe.is_file();
     let gpu_name = vram["gpu_short"].as_str().unwrap_or("GPU");
     let total_vram = vram["total"].as_u64().unwrap_or(0);
@@ -476,7 +614,7 @@ $d = Get-PSDrive D -ErrorAction SilentlyContinue
         {
             "id": "disk",
             "ok": d_free >= 20.0,
-            "val": format!("D: {d_free:.1} GB free")
+            "val": format!("{drive}: {d_free:.1} GB free")
         },
         {
             "id": "rdna2",
@@ -520,7 +658,10 @@ fn list_mods_json(p: &Paths) -> Value {
             } else {
                 continue;
             };
-            let size_kb = entry.metadata().map(|m| (m.len() + 1023) / 1024).unwrap_or(0);
+            let size_kb = entry
+                .metadata()
+                .map(|m| (m.len() + 1023) / 1024)
+                .unwrap_or(0);
             mods.push(json!({
                 "name": base,
                 "file": file,
@@ -538,7 +679,7 @@ fn toggle_mod(p: &Paths, file: &str) -> Result<Value, String> {
     if is_runner_busy() {
         return Err("Close the runner before toggling mods.".to_string());
     }
-    if file.is_empty() || file.contains(['/', '\\']) || file.contains("..") {
+    if file.is_empty() || file.contains(['/', '\\', ':']) || file.contains("..") {
         return Err("Invalid mod filename.".to_string());
     }
     let src = p.mods_dir.join(file);
@@ -554,6 +695,9 @@ fn toggle_mod(p: &Paths, file: &str) -> Result<Value, String> {
         return Err("Unsupported mod extension.".to_string());
     };
     let dst = p.mods_dir.join(&new_name);
+    if dst.try_exists().map_err(|e| e.to_string())? {
+        return Err("The destination mod already exists.".into());
+    }
     fs::rename(&src, &dst).map_err(|e| format!("rename failed: {e}"))?;
     Ok(list_mods_json(p))
 }
@@ -563,15 +707,24 @@ fn read_installed_manifest(p: &Paths) -> HashMap<String, Value> {
     let Ok(text) = fs::read_to_string(&path) else {
         return HashMap::new();
     };
-    serde_json::from_str(&text).unwrap_or_default()
+    let mut map: HashMap<String, Value> = serde_json::from_str(&text).unwrap_or_default();
+    map.retain(|_, entry| {
+        entry["files"].as_array().is_some_and(|files| {
+            files.iter().filter_map(Value::as_str).any(|file| {
+                !file.contains(['/', '\\', ':'])
+                    && (p.mods_dir.join(file).is_file()
+                        || p.mods_dir.join(format!("{file}.disabled")).is_file())
+            })
+        })
+    });
+    map
 }
 
-fn write_installed_manifest(p: &Paths, map: &HashMap<String, Value>) {
-    let _ = fs::create_dir_all(&p.mods_dir);
+fn write_installed_manifest(p: &Paths, map: &HashMap<String, Value>) -> Result<(), String> {
     let path = p.mods_dir.join(".vice8-installed.json");
-    if let Ok(text) = serde_json::to_string_pretty(map) {
-        let _ = fs::write(&path, text);
-    }
+    let text = serde_json::to_string_pretty(map).map_err(|e| e.to_string())?;
+    write_ini_or_manifest(&path, &text)
+        .map_err(|e| format!("Mod files copied, manifest failed: {e}"))
 }
 
 fn valid_repo_slug(repo: &str) -> bool {
@@ -787,7 +940,9 @@ fn search_github_mods(p: &Paths, query: &str) -> Result<Value, String> {
             let repo = item["repo"].as_str().unwrap_or("").to_string();
             let name_l = item["name"].as_str().unwrap_or("").to_ascii_lowercase();
             let installed = manifest.contains_key(&repo)
-                || (!name_l.is_empty() && name_l.len() >= 4 && local.iter().any(|f| f.contains(&name_l)));
+                || (!name_l.is_empty()
+                    && name_l.len() >= 4
+                    && local.iter().any(|f| f.contains(&name_l)));
             let tag = manifest
                 .get(&repo)
                 .and_then(|v| v["tag"].as_str())
@@ -815,12 +970,22 @@ fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, 
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
         .collect();
     let mods_dir = p.mods_dir.to_string_lossy().replace('\'', "''");
-    let _ = fs::create_dir_all(&p.mods_dir);
-
+    fs::create_dir_all(&p.mods_dir).map_err(|e| e.to_string())?;
+    let manifest = read_installed_manifest(p);
+    let owned = manifest
+        .get(repo)
+        .and_then(|v| v["files"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|s| format!("'{}'", s.replace('\'', "''")))
+        .collect::<Vec<_>>()
+        .join(",");
+    let publish = include_str!("publish-mod.ps1");
     let script = format!(
         "$ErrorActionPreference='Stop'; \
          [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
-         $repo='{repo}'; $hint='{safe_hint}'; $mods='{mods_dir}'; \
+         $repo='{repo}'; $hint='{safe_hint}'; $dest='{mods_dir}'; $owned=@({owned}); \
          $relUrl=\"https://api.github.com/repos/$repo/releases\"; \
          $hdr=@{{'User-Agent'='VICE8-Launcher'}}; \
          $rel=$null; \
@@ -839,7 +1004,7 @@ fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, 
          $tmp=Join-Path $env:TEMP (\"vice8-mod-dl-$PID-\" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
          New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
          try {{ \
-           $dl=Join-Path $tmp $pick.name; \
+           $mods=Join-Path $tmp 'stage'; New-Item -ItemType Directory -Path $mods | Out-Null; $dl=Join-Path $tmp $pick.name; \
            Invoke-WebRequest -Uri $pick.browser_download_url -OutFile $dl -Headers $hdr -TimeoutSec 60 -UseBasicParsing; \
            $copied=New-Object System.Collections.Generic.List[string]; \
            if ($pick.name -match '\\.(asi|dll)$') {{ \
@@ -852,7 +1017,7 @@ fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, 
              if ($bins.Count -eq 0) {{ \
                @{{ installed=$false; open_url=[string]$rel.html_url; reason='manual_install_required' }} | ConvertTo-Json -Compress; exit 0 \
              }}; \
-             $roots=@($bins | ForEach-Object {{ $_.DirectoryName }} | Sort-Object -Unique); \
+             if ($bins | Group-Object Name | Where-Object Count -gt 1) {{ throw 'Ambiguous mod filenames' }}; $roots=@($bins | ForEach-Object {{ $_.DirectoryName }} | Sort-Object -Unique); \
              foreach ($f in $bins) {{ \
                if ($f.Extension -match '^\\.(asi|dll)$') {{ \
                  Copy-Item -Path $f.FullName -Destination (Join-Path $mods $f.Name) -Force; \
@@ -873,7 +1038,8 @@ fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, 
                }} \
              }}; \
            }}; \
-           @{{ installed=$true; tag=[string]$rel.tag_name; asset=[string]$pick.name; files=@($copied) }} | ConvertTo-Json -Compress \
+           {publish} \
+           @{{ installed=$true; tag=[string]$rel.tag_name; asset=[string]$pick.name; files=$copied.ToArray() }} | ConvertTo-Json -Compress \
          }} finally {{ \
            Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue \
          }}"
@@ -891,7 +1057,7 @@ fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, 
                 "files": res["files"],
             }),
         );
-        write_installed_manifest(p, &manifest);
+        write_installed_manifest(p, &manifest)?;
         res["mods"] = list_mods_json(p);
     }
     Ok(res)
@@ -901,7 +1067,7 @@ fn delete_mod(p: &Paths, file: &str) -> Result<Value, String> {
     if is_runner_busy() {
         return Err("Close the runner before deleting mods.".to_string());
     }
-    if file.is_empty() || file.contains(['/', '\\']) || file.contains("..") {
+    if file.is_empty() || file.contains(['/', '\\', ':']) || file.contains("..") {
         return Err("Invalid mod filename.".to_string());
     }
     let lower = file.to_ascii_lowercase();
@@ -997,8 +1163,18 @@ fn list_saves_json(p: &Paths) -> Value {
                 let size_kb = (bytes + 1023) / 1024;
 
                 let (order, num, kind, label_ru, label_en) = if upper.starts_with("SARC0015~") {
-                    (0, 15, "AUTO", "Автосохранение".to_string(), "Autosave".to_string())
-                } else if upper.starts_with("SARC") && upper.len() >= 8 {
+                    (
+                        0,
+                        15,
+                        "AUTO",
+                        "Автосохранение".to_string(),
+                        "Autosave".to_string(),
+                    )
+                } else if upper.starts_with("SARC")
+                    && upper
+                        .get(4..8)
+                        .is_some_and(|s| s.bytes().all(|b| b.is_ascii_digit()))
+                {
                     let n = upper[4..8].parse::<u32>().unwrap_or(0);
                     (
                         1,
@@ -1008,9 +1184,21 @@ fn list_saves_json(p: &Paths) -> Value {
                         format!("Slot {}", n + 1),
                     )
                 } else if upper.starts_with("PLAYER~") {
-                    (2, 0, "PROFILE", "Профиль игрока".to_string(), "Player profile".to_string())
+                    (
+                        2,
+                        0,
+                        "PROFILE",
+                        "Профиль игрока".to_string(),
+                        "Player profile".to_string(),
+                    )
                 } else if upper.starts_with("SETTINGSPROFILESETTINGS~") {
-                    (3, 0, "CFG", "Настройки профиля".to_string(), "Profile settings".to_string())
+                    (
+                        3,
+                        0,
+                        "CFG",
+                        "Настройки профиля".to_string(),
+                        "Profile settings".to_string(),
+                    )
                 } else {
                     let short = folder.split('~').next().unwrap_or(&folder).to_string();
                     (4, 0, "DATA", short.clone(), short)
@@ -1098,26 +1286,16 @@ fn sanitize_backup_label(label: &str) -> String {
 }
 
 fn make_backup_archive(p: &Paths, prefix: &str, label: &str) -> Result<String, String> {
-    if !p.saves_dir.is_dir() {
-        return Err("Saves folder not found.".to_string());
+    if is_runner_busy() {
+        return Err("Close the runner before backing up saves.".into());
     }
-    let _ = fs::create_dir_all(&p.save_backups_dir);
-    let safe_lbl = sanitize_backup_label(label);
-    let saves_s = p.saves_dir.to_string_lossy().replace('\'', "''");
-    let bak_s = p.save_backups_dir.to_string_lossy().replace('\'', "''");
-    let script = format!(
-        "$ErrorActionPreference='Stop'; \
-         $saves='{saves_s}'; $bak='{bak_s}'; \
-         $items=@(Get-ChildItem -Path $saves -Force -ErrorAction SilentlyContinue); \
-         if ($items.Count -eq 0) {{ throw 'Saves folder is empty.' }}; \
-         $ts=(Get-Date).ToString('yyyy-MM-dd_HH-mm-ss'); \
-         $lbl='{safe_lbl}'; \
-         $name=if ($lbl) {{ '{prefix}_' + $ts + '_' + $lbl + '.zip' }} else {{ '{prefix}_' + $ts + '.zip' }}; \
-         $zip=Join-Path $bak $name; \
-         Compress-Archive -Path (Join-Path $saves '*') -DestinationPath $zip -Force; \
-         $name"
-    );
-    run_ps(&script)
+    let label = sanitize_backup_label(label);
+    let name = if label.is_empty() {
+        prefix.to_string()
+    } else {
+        format!("{prefix}-{label}")
+    };
+    saves::backup(&p.saves_dir, &p.save_backups_dir, &name).map_err(|e| e.to_string())
 }
 
 fn create_save_backup(p: &Paths, label: &str) -> Result<Value, String> {
@@ -1130,7 +1308,7 @@ fn restore_save_backup(p: &Paths, file: &str) -> Result<Value, String> {
         return Err("Close the runner before restoring saves.".to_string());
     }
     if file.is_empty()
-        || file.contains(['/', '\\'])
+        || file.contains(['/', '\\', ':'])
         || file.contains("..")
         || !file.to_ascii_lowercase().ends_with(".zip")
     {
@@ -1140,29 +1318,14 @@ fn restore_save_backup(p: &Paths, file: &str) -> Result<Value, String> {
     if !zip.is_file() {
         return Err("Backup archive not found.".to_string());
     }
-    // Always take a safety snapshot of current saves before overwriting
-    if p.saves_dir.is_dir() {
-        let _ = make_backup_archive(p, "auto-before-restore", "");
-    }
-    let zip_s = zip.to_string_lossy().replace('\'', "''");
-    let saves_s = p.saves_dir.to_string_lossy().replace('\'', "''");
-    let script = format!(
-        "$ErrorActionPreference='Stop'; \
-         $zip='{zip_s}'; $saves='{saves_s}'; \
-         $tmp=Join-Path $env:TEMP (\"vice8-save-restore-$PID-\" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
-         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
-         try {{ \
-           Expand-Archive -Path $zip -DestinationPath $tmp -Force; \
-           $files=@(Get-ChildItem -Path $tmp -Recurse -File -Force); \
-           if ($files.Count -eq 0) {{ throw 'Backup archive is empty.' }}; \
-           New-Item -ItemType Directory -Force -Path $saves | Out-Null; \
-           Get-ChildItem -Path $saves -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force; \
-           Copy-Item -Path (Join-Path $tmp '*') -Destination $saves -Recurse -Force; \
-         }} finally {{ \
-           Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue \
-         }}"
-    );
-    run_ps(&script)?;
+    saves::apply(
+        &p.saves_dir,
+        &p.save_backups_dir,
+        &zip,
+        false,
+        is_runner_busy,
+    )
+    .map_err(|e| e.to_string())?;
     Ok(json!({ "restored": file, "saves": list_saves_json(p) }))
 }
 
@@ -1170,16 +1333,7 @@ fn import_save_zip(p: &Paths) -> Result<Value, String> {
     if is_runner_busy() {
         return Err("Close the runner before importing saves.".to_string());
     }
-    let saves_s = p.saves_dir.to_string_lossy().replace('\'', "''");
-    let slot_root_s = find_save_slot_root(&p.saves_dir)
-        .unwrap_or_else(|| {
-            p.saves_dir
-                .join("0009000000000001")
-                .join("00000000-0000-0000-0000-00007952987a")
-        })
-        .to_string_lossy()
-        .replace('\'', "''");
-    let pick_script = "Add-Type -AssemblyName System.Windows.Forms; \
+    let pick_script = "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); Add-Type -AssemblyName System.Windows.Forms; \
         $d=New-Object System.Windows.Forms.OpenFileDialog; \
         $d.Filter='Save archives (*.zip)|*.zip'; \
         $d.Title='Import GTA VI Save Archive'; \
@@ -1189,45 +1343,29 @@ fn import_save_zip(p: &Paths) -> Result<Value, String> {
         .creation_flags(CREATE_NO_WINDOW)
         .output()
         .map_err(|e| format!("dialog failed: {e}"))?;
+    if !picked.status.success() {
+        return Err("Failed to open save dialog.".into());
+    }
     let zip_path = String::from_utf8_lossy(&picked.stdout).trim().to_string();
     if zip_path.is_empty() {
         return Ok(json!({ "cancelled": true }));
     }
-    if p.saves_dir.is_dir() {
-        let _ = make_backup_archive(p, "auto-before-import", "");
-    }
-    let zip_s = zip_path.replace('\'', "''");
-    let script = format!(
-        "$ErrorActionPreference='Stop'; \
-         $zip='{zip_s}'; $saves='{saves_s}'; $slotRoot='{slot_root_s}'; \
-         $tmp=Join-Path $env:TEMP (\"vice8-save-import-$PID-\" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
-         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
-         try {{ \
-           Expand-Archive -Path $zip -DestinationPath $tmp -Force; \
-           $hasTop=Get-ChildItem -Path $tmp -Directory -Recurse | Where-Object {{ $_.Name -eq '0009000000000001' }} | Select-Object -First 1; \
-           if ($hasTop) {{ \
-             New-Item -ItemType Directory -Force -Path $saves | Out-Null; \
-             Copy-Item -Path $hasTop.FullName -Destination $saves -Recurse -Force; \
-           }} else {{ \
-             $containers=@(Get-ChildItem -Path $tmp -Directory -Recurse | Where-Object {{ $_.Name -match '^(SARC|Player~|SettingsProfileSettings~)' }}); \
-             if ($containers.Count -eq 0) {{ throw 'No GTA VI save containers found in archive.' }}; \
-             New-Item -ItemType Directory -Force -Path $slotRoot | Out-Null; \
-             foreach ($c in $containers) {{ \
-               Copy-Item -Path $c.FullName -Destination (Join-Path $slotRoot $c.Name) -Recurse -Force; \
-             }} \
-           }}; \
-           [System.IO.Path]::GetFileName($zip) \
-         }} finally {{ \
-           Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue \
-         }}"
-    );
-    let imported = run_ps(&script)?;
+    let archive = Path::new(&zip_path);
+    saves::apply(
+        &p.saves_dir,
+        &p.save_backups_dir,
+        archive,
+        true,
+        is_runner_busy,
+    )
+    .map_err(|e| e.to_string())?;
+    let imported = archive.file_name().unwrap_or_default().to_string_lossy();
     Ok(json!({ "imported": imported, "saves": list_saves_json(p) }))
 }
 
 fn delete_save_backup(p: &Paths, file: &str) -> Result<Value, String> {
     if file.is_empty()
-        || file.contains(['/', '\\'])
+        || file.contains(['/', '\\', ':'])
         || file.contains("..")
         || !file.to_ascii_lowercase().ends_with(".zip")
     {
@@ -1241,6 +1379,20 @@ fn delete_save_backup(p: &Paths, file: &str) -> Result<Value, String> {
     Ok(list_saves_json(p))
 }
 
+fn newer(tag: &str, current: &str) -> bool {
+    fn parse(s: &str) -> Option<[u32; 3]> {
+        let s = s.split('+').next()?.trim_start_matches('v');
+        let mut parts = s.split('.');
+        let version = [
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+        ];
+        parts.next().is_none().then_some(version)
+    }
+    matches!((parse(tag),parse(current)),(Some(a),Some(b)) if a>b)
+}
+
 fn check_github_update() -> Result<Value, String> {
     let script = format!(
         "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
@@ -1252,7 +1404,7 @@ fn check_github_update() -> Result<Value, String> {
     let tag = v["tag"].as_str().unwrap_or("").trim().to_string();
     let clean = tag.trim_start_matches('v');
     v["current"] = json!(CURRENT_VERSION);
-    v["has_update"] = json!(!clean.is_empty() && clean != CURRENT_VERSION);
+    v["has_update"] = json!(newer(clean, CURRENT_VERSION));
     Ok(v)
 }
 
@@ -1261,6 +1413,12 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
         return Err("Runner is already running.".to_string());
     }
     let theme = fs::read_to_string(&p.theme_file).unwrap_or_else(|_| "vice".to_string());
+    if !p.launch_ps1.is_file() || !p.vice8.join("bin/vice8.exe").is_file() {
+        return Err("Missing VICE8 runner or launch script.".into());
+    }
+    if !p.game_exe.is_file() || !p.vice8.join("game-dir.txt").is_file() || !p.opt_ini.is_file() {
+        return Err("Run setup.cmd in the extracted VICE8 folder first.".into());
+    }
     let mut cmd = Command::new("powershell.exe");
     cmd.args([
         "-NoProfile",
@@ -1297,6 +1455,26 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
 }
 
 fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
+    static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = match cmd {
+        "save_settings"
+        | "restore_settings"
+        | "launch_game"
+        | "warm_shaders"
+        | "create_save_backup"
+        | "restore_save_backup"
+        | "import_save_zip"
+        | "delete_save_backup"
+        | "toggle_mod"
+        | "delete_mod"
+        | "install_github_mod"
+        | "set_mods_enabled" => Some(
+            WRITER
+                .try_lock()
+                .map_err(|_| "Another operation is in progress.")?,
+        ),
+        _ => None,
+    };
     match cmd {
         "get_state" => Ok(get_state_json(p)),
         "get_vram" => Ok(get_vram_json(p)),
@@ -1343,23 +1521,31 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         }
         "set_mods_enabled" => {
             let en = data["enabled"].as_bool().unwrap_or(true);
-            let _ = fs::write(&p.mods_toggle_file, if en { "1" } else { "0" });
+            fs::write(&p.mods_toggle_file, if en { "1" } else { "0" })
+                .map_err(|e| e.to_string())?;
             Ok(list_mods_json(p))
         }
         "check_update" => check_github_update(),
         "set_theme" => {
             let t = data["theme"].as_str().unwrap_or("vice");
-            let _ = fs::write(&p.theme_file, t);
+            fs::write(&p.theme_file, t).map_err(|e| e.to_string())?;
             Ok(json!({ "theme": t }))
         }
         "set_lang" => {
             let l = data["lang"].as_str().unwrap_or("ru");
-            let _ = fs::write(&p.lang_file, l);
+            fs::write(&p.lang_file, l).map_err(|e| e.to_string())?;
             Ok(json!({ "lang": l }))
         }
         "clean_vram" => {
             Command::new("powershell.exe")
-                .args(["-NoProfile", "-STA", "-ExecutionPolicy", "Bypass", "-File", &p.cleaner_ps1.to_string_lossy()])
+                .args([
+                    "-NoProfile",
+                    "-STA",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    &p.cleaner_ps1.to_string_lossy(),
+                ])
                 .creation_flags(CREATE_NO_WINDOW)
                 .spawn()
                 .map_err(|e| format!("cleaner failed: {e}"))?;
@@ -1393,7 +1579,10 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
                 _ => PathBuf::from(data["path"].as_str().unwrap_or("")),
             };
             if target.exists() {
-                Command::new("explorer.exe").arg(target).spawn().map_err(|e| e.to_string())?;
+                Command::new("explorer.exe")
+                    .arg(target)
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
                 Ok(json!({ "ok": true }))
             } else {
                 Err("Folder not found".to_string())
@@ -1402,7 +1591,11 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         "open_url" => {
             let url = data["url"].as_str().ok_or("missing url")?;
             if url.starts_with("https://") || url.starts_with("http://") {
-                Command::new("cmd.exe").args(["/c", "start", "", url]).creation_flags(CREATE_NO_WINDOW).spawn().map_err(|e| e.to_string())?;
+                Command::new("explorer.exe")
+                    .arg(url)
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn()
+                    .map_err(|e| e.to_string())?;
                 Ok(json!({ "ok": true }))
             } else {
                 Err("Invalid URL".to_string())
@@ -1425,7 +1618,6 @@ fn main() {
             "saves": list_saves_json(&paths),
             "catalog": curated_mod_catalog(&paths),
             "runs_count": list_runs(&paths).as_array().map(|a| a.len()).unwrap_or(0),
-            "coast_exists": paths.coast_png.is_file(),
         });
         println!("{}", serde_json::to_string_pretty(&report).unwrap());
         return;
@@ -1454,46 +1646,39 @@ fn main() {
         window.set_outer_position(LogicalPosition::new(x, y));
     }
 
-    let coast_path = paths.coast_png.clone();
     let ipc_paths = Arc::clone(&paths);
     let ipc_proxy = proxy.clone();
 
     let webview = WebViewBuilder::new()
-        .with_custom_protocol("vice8".to_string(), move |_id, req| {
-            let path = req.uri().path();
-            if path == "/coast.png" {
-                let bytes = fs::read(&coast_path).unwrap_or_default();
-                return Response::builder()
-                    .header(header::CONTENT_TYPE, "image/png")
-                    .header(header::CACHE_CONTROL, "no-cache")
-                    .body(bytes.into())
-                    .unwrap();
-            }
-            Response::builder()
-                .status(404)
-                .body(Vec::<u8>::new().into())
-                .unwrap()
-        })
         .with_html(INDEX_HTML)
         .with_ipc_handler(move |msg| {
             let body = msg.body();
             let Ok(req) = serde_json::from_str::<IpcReq>(body) else {
                 return;
             };
-            if matches!(req.cmd.as_str(), "win_drag" | "win_min" | "win_max" | "win_close") {
+            if matches!(
+                req.cmd.as_str(),
+                "win_drag" | "win_min" | "win_max" | "win_close"
+            ) {
                 let _ = ipc_proxy.send_event(UserEvent::WindowCmd(req.cmd));
                 return;
             }
             let p = Arc::clone(&ipc_paths);
             let px = ipc_proxy.clone();
-            std::thread::spawn(move || {
-                match handle_ipc(&p, &req.cmd, &req.data) {
-                    Ok(payload) => {
-                        let _ = px.send_event(UserEvent::IpcReply { id: req.id, ok: true, payload });
-                    }
-                    Err(err) => {
-                        let _ = px.send_event(UserEvent::IpcReply { id: req.id, ok: false, payload: json!(err) });
-                    }
+            std::thread::spawn(move || match handle_ipc(&p, &req.cmd, &req.data) {
+                Ok(payload) => {
+                    let _ = px.send_event(UserEvent::IpcReply {
+                        id: req.id,
+                        ok: true,
+                        payload,
+                    });
+                }
+                Err(err) => {
+                    let _ = px.send_event(UserEvent::IpcReply {
+                        id: req.id,
+                        ok: false,
+                        payload: json!(err),
+                    });
                 }
             });
         })
@@ -1503,7 +1688,10 @@ fn main() {
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
-            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
                 *control_flow = ControlFlow::Exit;
             }
             Event::UserEvent(UserEvent::WindowCmd(cmd)) => match cmd.as_str() {
