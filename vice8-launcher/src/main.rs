@@ -1037,7 +1037,7 @@ fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, 
         .join(",");
     let publish = include_str!("publish-mod.ps1");
     let script = format!(
-        "$ErrorActionPreference='Stop'; \
+        "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; \
          [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
          $repo='{repo}'; $hint='{safe_hint}'; $dest='{mods_dir}'; $owned=@({owned}); \
          $relUrl=\"https://api.github.com/repos/$repo/releases\"; \
@@ -1059,7 +1059,8 @@ fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, 
          New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
          try {{ \
            $mods=Join-Path $tmp 'stage'; New-Item -ItemType Directory -Path $mods | Out-Null; $dl=Join-Path $tmp $pick.name; \
-           Invoke-WebRequest -Uri $pick.browser_download_url -OutFile $dl -Headers $hdr -TimeoutSec 60 -UseBasicParsing; \
+           & \"$env:SystemRoot\\System32\\curl.exe\" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' -H 'User-Agent: VICE8-Launcher' --retry 2 --max-time 90 --output $dl $pick.browser_download_url; \
+           if ($LASTEXITCODE) {{ throw 'Mod download failed.' }}; \
            $copied=New-Object System.Collections.Generic.List[string]; \
            if ($pick.name -match '\\.(asi|dll)$') {{ \
              Copy-Item -Path $dl -Destination (Join-Path $mods $pick.name) -Force; \

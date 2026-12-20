@@ -9,7 +9,7 @@ foreach ($item in (Get-ChildItem -LiteralPath $mods -Recurse -File)) {
     $replace = Test-Path -LiteralPath $target
     if ($replace) {
         if (!$binary) { continue }
-        if ($item.Name -ieq 'ViceHook.dll' -and $repo -ine '0x000NULL/vicehook') {
+        if ($item.Name -in 'ViceHook.dll','SDL3.dll' -and $repo -ine '0x000NULL/vicehook') {
             continue
         }
     }
