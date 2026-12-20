@@ -11,15 +11,16 @@ use std::sync::Arc;
 use tao::dpi::{LogicalPosition, LogicalSize};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
-use tao::window::WindowBuilder;
+use tao::window::{Icon, WindowBuilder};
 use wry::http::{header, Response};
 use wry::WebViewBuilder;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const CURRENT_VERSION: &str = "1.1.1";
+const CURRENT_VERSION: &str = "1.2.0";
 const REPO_SLUG: &str = "oloStar1337/vice8";
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
+const APP_ICON_RGBA: &[u8] = include_bytes!("../assets/icon_64.rgba");
 
 #[derive(Debug)]
 enum UserEvent {
@@ -57,6 +58,7 @@ struct Paths {
     prepare_log: PathBuf,
     drawn_pipelines: PathBuf,
     saves_dir: PathBuf,
+    save_backups_dir: PathBuf,
     game_exe: PathBuf,
 }
 
@@ -93,6 +95,7 @@ impl Paths {
             prepare_log: vice8.join("logs").join("prepare-shaders.log"),
             drawn_pipelines: vice8.join("cache").join("pipelines").join("drawn-pipelines.txt"),
             saves_dir: vice8.join("data").join("7952987A").join("saves"),
+            save_backups_dir: vice8.join("save-backups"),
             game_exe: root.join("Game").join("game_scarlett_master.exe"),
             _root: root,
             dev,
@@ -555,6 +558,689 @@ fn toggle_mod(p: &Paths, file: &str) -> Result<Value, String> {
     Ok(list_mods_json(p))
 }
 
+fn read_installed_manifest(p: &Paths) -> HashMap<String, Value> {
+    let path = p.mods_dir.join(".vice8-installed.json");
+    let Ok(text) = fs::read_to_string(&path) else {
+        return HashMap::new();
+    };
+    serde_json::from_str(&text).unwrap_or_default()
+}
+
+fn write_installed_manifest(p: &Paths, map: &HashMap<String, Value>) {
+    let _ = fs::create_dir_all(&p.mods_dir);
+    let path = p.mods_dir.join(".vice8-installed.json");
+    if let Ok(text) = serde_json::to_string_pretty(map) {
+        let _ = fs::write(&path, text);
+    }
+}
+
+fn valid_repo_slug(repo: &str) -> bool {
+    if repo.is_empty() || repo.contains("..") {
+        return false;
+    }
+    let Some((owner, name)) = repo.split_once('/') else {
+        return false;
+    };
+    if owner.is_empty() || name.is_empty() || name.contains('/') {
+        return false;
+    }
+    let ok_char = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-');
+    owner.chars().all(ok_char) && name.chars().all(ok_char)
+}
+
+fn local_mod_entries_lower(p: &Paths) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Ok(rd) = fs::read_dir(&p.mods_dir) {
+        for e in rd.flatten() {
+            out.push(e.file_name().to_string_lossy().to_ascii_lowercase());
+        }
+    }
+    out
+}
+
+fn curated_mod_catalog(p: &Paths) -> Value {
+    let _ = fs::create_dir_all(&p.mods_dir);
+    let local = local_mod_entries_lower(p);
+    let manifest = read_installed_manifest(p);
+
+    let defs: &[(&str, &str, &str, &str, &str, &str, &str, &str)] = &[
+        (
+            "kerosene",
+            "Kerosene",
+            "ACDevkit/Kerosene",
+            "trainer",
+            "Продвинутый трейнер для сюжетного режима: спавн авто и NPC, freecam, телепорты и темы.",
+            "Advanced story-mode trainer: vehicle/ped spawner, freecam, teleport bookmarks and themes.",
+            "larp.zip",
+            "kerosene",
+        ),
+        (
+            "vicehook",
+            "ViceHook",
+            "0x000NULL/vicehook",
+            "framework",
+            "Скрипт-хук, загрузчик .asi и встроенное меню ViceMenu с поддержкой Lua и консолью.",
+            "Script hook, .asi plugin loader and built-in ViceMenu trainer with Lua support and console.",
+            "windows-x64.zip",
+            "vicehook",
+        ),
+        (
+            "viper",
+            "VIper Framework",
+            "viper-community/viper",
+            "framework",
+            "Open-source загрузчик модов (.asi / DLL), трейнер и Rust SDK для Windows и Linux.",
+            "Open-source mod loader (.asi / DLL), trainer and Rust SDK for Windows and Linux.",
+            "install.zip",
+            "viper",
+        ),
+        (
+            "gta6master",
+            "GTA6 Master",
+            "dliedke/gta6master-vodka",
+            "trainer",
+            "Синглплеер-трейнер с управлением параметрами Джейсона и Лусии, бессмертием и Lua 5.4.",
+            "Single-player trainer with Jason/Lucia profile controls, god mode and Lua 5.4 scripting.",
+            "x64.zip",
+            "gta6master",
+        ),
+        (
+            "m0",
+            "M0 Mod Menu",
+            "AntiDajjal/m0-mod-menu",
+            "trainer",
+            "Универсальный трейнер и меню модов для PC-портов GTA VI с быстрыми переключателями.",
+            "Universal trainer and mod menu for GTA VI PC ports with quick toggles and presets.",
+            "Manual-Windows-x64.zip",
+            "m0",
+        ),
+        (
+            "kerosene-mp",
+            "Kerosene Multiplayer",
+            "Satanas1275/Kerosene-multiplayer",
+            "gameplay",
+            "P2P-аддон (Multi.asi) к Kerosene для небольших совместных сессий через реле.",
+            "Peer-to-peer addon (Multi.asi) for Kerosene allowing small co-op lobbies via relay nodes.",
+            ".zip",
+            "multi.asi",
+        ),
+        (
+            "modmee",
+            "Character Editor",
+            "Modmee/modmee-character-editor",
+            "gameplay",
+            "Внутриигровой редактор персонажей (F5): пропорции, одежда и готовые образы.",
+            "In-game character editor (F5): body sliders, clothes fit and saved looks.",
+            ".zip",
+            "modmee",
+        ),
+        (
+            "4p-coop",
+            "4Players Co-op",
+            "vyksav/4PlayersCoop",
+            "gameplay",
+            "Локальный кооперативный режим на 2–4 игрока для сюжетного режима GTA VI.",
+            "2–4 player local co-op mod for GTA VI story mode.",
+            ".zip",
+            "coop",
+        ),
+        (
+            "sumonoir",
+            "SumoNoir Achievements",
+            "Sumo1433/SumoNoir-Achievements",
+            "utility",
+            "Всплывающие достижения, список прогресса и чек-лист 100% прохождения.",
+            "Achievement unlock popups, progress tracker and 100% completion checklist.",
+            ".zip",
+            "sumonoir",
+        ),
+        (
+            "leonida-patrol",
+            "Leonida Patrol",
+            "Zockernext/leonida-patrol",
+            "gameplay",
+            "Полицейский мод: смены, рация, остановки, погони, аресты и патрульные авто.",
+            "Police roleplay mod: duty, dispatch radio, traffic stops, pursuits, arrests and patrol cars.",
+            ".zip",
+            "leonida",
+        ),
+        (
+            "rich-presence",
+            "Discord Rich Presence",
+            "michaelpopi1/GTA-VI-Rich-Presence",
+            "utility",
+            "Статус в Discord с районами Леониды, машинами и радиостанциями без спойлеров.",
+            "Spoiler-free Discord Rich Presence with Leonida regions, vehicles and radio stations.",
+            ".zip",
+            "rich",
+        ),
+        (
+            "fpv-drone",
+            "FPV Drone",
+            "noclipfpv/noclip-fpv-drone",
+            "gameplay",
+            "Полёт на FPV-дроне для свободного исследования карты и съёмки роликов.",
+            "FPV drone flight mod for free-roam exploration and cinematic shots.",
+            ".zip",
+            "drone",
+        ),
+    ];
+
+    let items: Vec<Value> = defs
+        .iter()
+        .map(|(id, name, repo, cat, desc_ru, desc_en, hint, detect)| {
+            let m_entry = manifest.get(*repo);
+            let installed_fs = local.iter().any(|f| f.contains(detect));
+            let installed = installed_fs || m_entry.is_some();
+            let installed_tag = m_entry
+                .and_then(|v| v["tag"].as_str())
+                .unwrap_or("")
+                .to_string();
+            json!({
+                "id": id,
+                "name": name,
+                "repo": repo,
+                "category": cat,
+                "desc_ru": desc_ru,
+                "desc_en": desc_en,
+                "asset_hint": hint,
+                "detect": detect,
+                "url": format!("https://github.com/{repo}"),
+                "installed": installed,
+                "installed_tag": installed_tag,
+                "curated": true,
+            })
+        })
+        .collect();
+    Value::Array(items)
+}
+
+fn search_github_mods(p: &Paths, query: &str) -> Result<Value, String> {
+    let clean: String = query
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.'))
+        .collect();
+    let trimmed = clean.trim();
+    if trimmed.is_empty() {
+        return Ok(curated_mod_catalog(p));
+    }
+    let ps_q = trimmed.replace('\'', "");
+    let script = format!(
+        "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
+         $q=[Uri]::EscapeDataString('{ps_q}'); \
+         $u=\"https://api.github.com/search/repositories?q=$q+in%3Aname%2Cdescription+%22gta+vi%22&sort=stars&per_page=12\"; \
+         $r=Invoke-RestMethod -Uri $u -Headers @{{'User-Agent'='VICE8-Launcher'}} -TimeoutSec 10; \
+         @($r.items | ForEach-Object {{ @{{ name=[string]$_.name; repo=[string]$_.full_name; stars=[int]$_.stargazers_count; desc=[string]$_.description; url=[string]$_.html_url }} }}) | ConvertTo-Json -Compress"
+    );
+    let out = run_ps(&script)?;
+    if out.is_empty() {
+        return Ok(json!([]));
+    }
+    let mut parsed: Value = serde_json::from_str(&out).map_err(|e| format!("parse error: {e}"))?;
+    if parsed.is_object() {
+        parsed = Value::Array(vec![parsed]);
+    }
+    let local = local_mod_entries_lower(p);
+    let manifest = read_installed_manifest(p);
+    if let Some(arr) = parsed.as_array_mut() {
+        for item in arr.iter_mut() {
+            let repo = item["repo"].as_str().unwrap_or("").to_string();
+            let name_l = item["name"].as_str().unwrap_or("").to_ascii_lowercase();
+            let installed = manifest.contains_key(&repo)
+                || (!name_l.is_empty() && name_l.len() >= 4 && local.iter().any(|f| f.contains(&name_l)));
+            let tag = manifest
+                .get(&repo)
+                .and_then(|v| v["tag"].as_str())
+                .unwrap_or("")
+                .to_string();
+            item["installed"] = json!(installed);
+            item["installed_tag"] = json!(tag);
+            item["category"] = json!("github");
+            item["asset_hint"] = json!(".zip");
+            item["curated"] = json!(false);
+        }
+    }
+    Ok(parsed)
+}
+
+fn install_github_mod(p: &Paths, repo: &str, asset_hint: &str) -> Result<Value, String> {
+    if is_runner_busy() {
+        return Err("Close the runner before installing mods.".to_string());
+    }
+    if !valid_repo_slug(repo) {
+        return Err("Invalid repository name.".to_string());
+    }
+    let safe_hint: String = asset_hint
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+        .collect();
+    let mods_dir = p.mods_dir.to_string_lossy().replace('\'', "''");
+    let _ = fs::create_dir_all(&p.mods_dir);
+
+    let script = format!(
+        "$ErrorActionPreference='Stop'; \
+         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
+         $repo='{repo}'; $hint='{safe_hint}'; $mods='{mods_dir}'; \
+         $relUrl=\"https://api.github.com/repos/$repo/releases\"; \
+         $hdr=@{{'User-Agent'='VICE8-Launcher'}}; \
+         $rel=$null; \
+         try {{ $rel=Invoke-RestMethod -Uri \"$relUrl/latest\" -Headers $hdr -TimeoutSec 15 }} catch {{ $rel=$null }}; \
+         if (-not $rel) {{ \
+           @{{ installed=$false; open_url=\"https://github.com/$repo/releases\"; reason='no_release' }} | ConvertTo-Json -Compress; exit 0 \
+         }}; \
+         $assets=@($rel.assets | Where-Object {{ $_.name -notmatch '\\.(sha256|sig|txt|md|vsix|exe)$' -and $_.name -match '\\.(zip|asi|dll)$' }}); \
+         $pick=$null; \
+         if ($hint) {{ $pick=$assets | Where-Object {{ $_.name -like \"*$hint*\" }} | Select-Object -First 1 }}; \
+         if (-not $pick) {{ $pick=$assets | Where-Object {{ $_.name -match '\\.(asi|dll)$' }} | Select-Object -First 1 }}; \
+         if (-not $pick) {{ $pick=$assets | Where-Object {{ $_.name -match '\\.zip$' }} | Select-Object -First 1 }}; \
+         if (-not $pick) {{ \
+           @{{ installed=$false; open_url=[string]$rel.html_url; reason='no_compatible_asset' }} | ConvertTo-Json -Compress; exit 0 \
+         }}; \
+         $tmp=Join-Path $env:TEMP (\"vice8-mod-dl-$PID-\" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
+         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
+         try {{ \
+           $dl=Join-Path $tmp $pick.name; \
+           Invoke-WebRequest -Uri $pick.browser_download_url -OutFile $dl -Headers $hdr -TimeoutSec 60 -UseBasicParsing; \
+           $copied=New-Object System.Collections.Generic.List[string]; \
+           if ($pick.name -match '\\.(asi|dll)$') {{ \
+             Copy-Item -Path $dl -Destination (Join-Path $mods $pick.name) -Force; \
+             $copied.Add($pick.name) | Out-Null; \
+           }} else {{ \
+             $ex=Join-Path $tmp 'ex'; \
+             Expand-Archive -Path $dl -DestinationPath $ex -Force; \
+             $bins=@(Get-ChildItem -Path $ex -Recurse -File | Where-Object {{ $_.Extension -match '^\\.(asi|dll|lua|luau)$' }}); \
+             if ($bins.Count -eq 0) {{ \
+               @{{ installed=$false; open_url=[string]$rel.html_url; reason='manual_install_required' }} | ConvertTo-Json -Compress; exit 0 \
+             }}; \
+             $roots=@($bins | ForEach-Object {{ $_.DirectoryName }} | Sort-Object -Unique); \
+             foreach ($f in $bins) {{ \
+               if ($f.Extension -match '^\\.(asi|dll)$') {{ \
+                 Copy-Item -Path $f.FullName -Destination (Join-Path $mods $f.Name) -Force; \
+                 $copied.Add($f.Name) | Out-Null; \
+               }} \
+             }}; \
+             $extras=@(Get-ChildItem -Path $ex -Recurse -File | Where-Object {{ $_.Extension -match '^\\.(ini|json|toml|lua|luau)$' }}); \
+             foreach ($r in $roots) {{ \
+               Get-ChildItem -Path $r -Directory -ErrorAction SilentlyContinue | ForEach-Object {{ \
+                 if ($_.Name -match '^(Kerosene|scripts|plugins|mods|config|themes|lang|data)$') {{ \
+                   Copy-Item -Path $_.FullName -Destination (Join-Path $mods $_.Name) -Recurse -Force; \
+                 }} \
+               }} \
+             }}; \
+             foreach ($ef in $extras) {{ \
+               if ($ef.DirectoryName -in $roots) {{ \
+                 Copy-Item -Path $ef.FullName -Destination (Join-Path $mods $ef.Name) -Force; \
+               }} \
+             }}; \
+           }}; \
+           @{{ installed=$true; tag=[string]$rel.tag_name; asset=[string]$pick.name; files=@($copied) }} | ConvertTo-Json -Compress \
+         }} finally {{ \
+           Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue \
+         }}"
+    );
+
+    let out = run_ps(&script)?;
+    let mut res: Value = serde_json::from_str(&out).map_err(|e| format!("parse error: {e}"))?;
+    if res["installed"].as_bool() == Some(true) {
+        let mut manifest = read_installed_manifest(p);
+        manifest.insert(
+            repo.to_string(),
+            json!({
+                "tag": res["tag"],
+                "asset": res["asset"],
+                "files": res["files"],
+            }),
+        );
+        write_installed_manifest(p, &manifest);
+        res["mods"] = list_mods_json(p);
+    }
+    Ok(res)
+}
+
+fn delete_mod(p: &Paths, file: &str) -> Result<Value, String> {
+    if is_runner_busy() {
+        return Err("Close the runner before deleting mods.".to_string());
+    }
+    if file.is_empty() || file.contains(['/', '\\']) || file.contains("..") {
+        return Err("Invalid mod filename.".to_string());
+    }
+    let lower = file.to_ascii_lowercase();
+    if !(lower.ends_with(".asi")
+        || lower.ends_with(".dll")
+        || lower.ends_with(".asi.disabled")
+        || lower.ends_with(".dll.disabled"))
+    {
+        return Err("Unsupported mod extension.".to_string());
+    }
+    let target = p.mods_dir.join(file);
+    if !target.is_file() {
+        return Err("Mod file not found.".to_string());
+    }
+    fs::remove_file(&target).map_err(|e| format!("delete failed: {e}"))?;
+    Ok(list_mods_json(p))
+}
+
+fn dir_size_and_mtime(path: &Path) -> (u64, u64) {
+    let mut total = 0u64;
+    let mut max_mt = 0u64;
+    let mut stack = vec![path.to_path_buf()];
+    while let Some(cur) = stack.pop() {
+        let Ok(rd) = fs::read_dir(&cur) else {
+            continue;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if let Ok(meta) = e.metadata() {
+                total += meta.len();
+                if let Ok(mt) = meta.modified() {
+                    if let Ok(d) = mt.duration_since(std::time::UNIX_EPOCH) {
+                        max_mt = max_mt.max(d.as_secs());
+                    }
+                }
+            }
+        }
+    }
+    (total, max_mt)
+}
+
+fn find_save_slot_root(saves_dir: &Path) -> Option<PathBuf> {
+    let preferred = saves_dir
+        .join("0009000000000001")
+        .join("00000000-0000-0000-0000-00007952987a");
+    if preferred.is_dir() {
+        return Some(preferred);
+    }
+    let rd1 = fs::read_dir(saves_dir).ok()?;
+    for e1 in rd1.flatten() {
+        let p1 = e1.path();
+        if !p1.is_dir() {
+            continue;
+        }
+        if let Ok(rd2) = fs::read_dir(&p1) {
+            for e2 in rd2.flatten() {
+                let p2 = e2.path();
+                if !p2.is_dir() {
+                    continue;
+                }
+                if let Ok(rd3) = fs::read_dir(&p2) {
+                    let has_save = rd3.flatten().any(|e3| {
+                        let n = e3.file_name().to_string_lossy().to_ascii_uppercase();
+                        n.starts_with("SARC") || n.starts_with("PLAYER~")
+                    });
+                    if has_save {
+                        return Some(p2);
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn list_saves_json(p: &Paths) -> Value {
+    let mut slots: Vec<(u8, u32, Value)> = Vec::new();
+    let mut total_bytes = 0u64;
+
+    if let Some(root) = find_save_slot_root(&p.saves_dir) {
+        if let Ok(rd) = fs::read_dir(&root) {
+            for e in rd.flatten() {
+                let path = e.path();
+                if !path.is_dir() {
+                    continue;
+                }
+                let folder = e.file_name().to_string_lossy().to_string();
+                let upper = folder.to_ascii_uppercase();
+                let (bytes, mtime) = dir_size_and_mtime(&path);
+                total_bytes += bytes;
+                let size_kb = (bytes + 1023) / 1024;
+
+                let (order, num, kind, label_ru, label_en) = if upper.starts_with("SARC0015~") {
+                    (0, 15, "AUTO", "Автосохранение".to_string(), "Autosave".to_string())
+                } else if upper.starts_with("SARC") && upper.len() >= 8 {
+                    let n = upper[4..8].parse::<u32>().unwrap_or(0);
+                    (
+                        1,
+                        n,
+                        "SLOT",
+                        format!("Слот {}", n + 1),
+                        format!("Slot {}", n + 1),
+                    )
+                } else if upper.starts_with("PLAYER~") {
+                    (2, 0, "PROFILE", "Профиль игрока".to_string(), "Player profile".to_string())
+                } else if upper.starts_with("SETTINGSPROFILESETTINGS~") {
+                    (3, 0, "CFG", "Настройки профиля".to_string(), "Profile settings".to_string())
+                } else {
+                    let short = folder.split('~').next().unwrap_or(&folder).to_string();
+                    (4, 0, "DATA", short.clone(), short)
+                };
+
+                slots.push((
+                    order,
+                    num,
+                    json!({
+                        "kind": kind,
+                        "folder": folder,
+                        "label_ru": label_ru,
+                        "label_en": label_en,
+                        "size_kb": size_kb,
+                        "mtime": mtime,
+                    }),
+                ));
+            }
+        }
+    }
+    slots.sort_by_key(|(o, n, _)| (*o, *n));
+    let slots_out: Vec<Value> = slots.into_iter().map(|(_, _, v)| v).collect();
+
+    let mut backups: Vec<(u64, Value)> = Vec::new();
+    if let Ok(rd) = fs::read_dir(&p.save_backups_dir) {
+        for e in rd.flatten() {
+            let path = e.path();
+            if !path.is_file() {
+                continue;
+            }
+            let file = e.file_name().to_string_lossy().to_string();
+            if !file.to_ascii_lowercase().ends_with(".zip") {
+                continue;
+            }
+            let meta = e.metadata().ok();
+            let size_kb = meta.as_ref().map(|m| (m.len() + 1023) / 1024).unwrap_or(0);
+            let mtime = meta
+                .and_then(|m| m.modified().ok())
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let label = file.trim_end_matches(".zip").to_string();
+            let full_path = path.to_string_lossy().to_string();
+            backups.push((
+                mtime,
+                json!({
+                    "file": file,
+                    "label": label,
+                    "path": full_path,
+                    "size_kb": size_kb,
+                    "mtime": mtime,
+                }),
+            ));
+        }
+    }
+    backups.sort_by(|a, b| b.0.cmp(&a.0));
+    let backups_out: Vec<Value> = backups.into_iter().map(|(_, v)| v).collect();
+
+    json!({
+        "saves_dir": p.saves_dir.to_string_lossy(),
+        "backups_dir": p.save_backups_dir.to_string_lossy(),
+        "total_kb": (total_bytes + 1023) / 1024,
+        "slots": slots_out,
+        "backups": backups_out,
+    })
+}
+
+fn sanitize_backup_label(label: &str) -> String {
+    let s: String = label
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_') {
+                c
+            } else if c.is_whitespace() {
+                '-'
+            } else {
+                '\0'
+            }
+        })
+        .filter(|&c| c != '\0')
+        .take(32)
+        .collect();
+    s.trim_matches('-').to_string()
+}
+
+fn make_backup_archive(p: &Paths, prefix: &str, label: &str) -> Result<String, String> {
+    if !p.saves_dir.is_dir() {
+        return Err("Saves folder not found.".to_string());
+    }
+    let _ = fs::create_dir_all(&p.save_backups_dir);
+    let safe_lbl = sanitize_backup_label(label);
+    let saves_s = p.saves_dir.to_string_lossy().replace('\'', "''");
+    let bak_s = p.save_backups_dir.to_string_lossy().replace('\'', "''");
+    let script = format!(
+        "$ErrorActionPreference='Stop'; \
+         $saves='{saves_s}'; $bak='{bak_s}'; \
+         $items=@(Get-ChildItem -Path $saves -Force -ErrorAction SilentlyContinue); \
+         if ($items.Count -eq 0) {{ throw 'Saves folder is empty.' }}; \
+         $ts=(Get-Date).ToString('yyyy-MM-dd_HH-mm-ss'); \
+         $lbl='{safe_lbl}'; \
+         $name=if ($lbl) {{ '{prefix}_' + $ts + '_' + $lbl + '.zip' }} else {{ '{prefix}_' + $ts + '.zip' }}; \
+         $zip=Join-Path $bak $name; \
+         Compress-Archive -Path (Join-Path $saves '*') -DestinationPath $zip -Force; \
+         $name"
+    );
+    run_ps(&script)
+}
+
+fn create_save_backup(p: &Paths, label: &str) -> Result<Value, String> {
+    let file = make_backup_archive(p, "backup", label)?;
+    Ok(json!({ "file": file, "saves": list_saves_json(p) }))
+}
+
+fn restore_save_backup(p: &Paths, file: &str) -> Result<Value, String> {
+    if is_runner_busy() {
+        return Err("Close the runner before restoring saves.".to_string());
+    }
+    if file.is_empty()
+        || file.contains(['/', '\\'])
+        || file.contains("..")
+        || !file.to_ascii_lowercase().ends_with(".zip")
+    {
+        return Err("Invalid backup filename.".to_string());
+    }
+    let zip = p.save_backups_dir.join(file);
+    if !zip.is_file() {
+        return Err("Backup archive not found.".to_string());
+    }
+    // Always take a safety snapshot of current saves before overwriting
+    if p.saves_dir.is_dir() {
+        let _ = make_backup_archive(p, "auto-before-restore", "");
+    }
+    let zip_s = zip.to_string_lossy().replace('\'', "''");
+    let saves_s = p.saves_dir.to_string_lossy().replace('\'', "''");
+    let script = format!(
+        "$ErrorActionPreference='Stop'; \
+         $zip='{zip_s}'; $saves='{saves_s}'; \
+         $tmp=Join-Path $env:TEMP (\"vice8-save-restore-$PID-\" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
+         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
+         try {{ \
+           Expand-Archive -Path $zip -DestinationPath $tmp -Force; \
+           $files=@(Get-ChildItem -Path $tmp -Recurse -File -Force); \
+           if ($files.Count -eq 0) {{ throw 'Backup archive is empty.' }}; \
+           New-Item -ItemType Directory -Force -Path $saves | Out-Null; \
+           Get-ChildItem -Path $saves -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force; \
+           Copy-Item -Path (Join-Path $tmp '*') -Destination $saves -Recurse -Force; \
+         }} finally {{ \
+           Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue \
+         }}"
+    );
+    run_ps(&script)?;
+    Ok(json!({ "restored": file, "saves": list_saves_json(p) }))
+}
+
+fn import_save_zip(p: &Paths) -> Result<Value, String> {
+    if is_runner_busy() {
+        return Err("Close the runner before importing saves.".to_string());
+    }
+    let saves_s = p.saves_dir.to_string_lossy().replace('\'', "''");
+    let slot_root_s = find_save_slot_root(&p.saves_dir)
+        .unwrap_or_else(|| {
+            p.saves_dir
+                .join("0009000000000001")
+                .join("00000000-0000-0000-0000-00007952987a")
+        })
+        .to_string_lossy()
+        .replace('\'', "''");
+    let pick_script = "Add-Type -AssemblyName System.Windows.Forms; \
+        $d=New-Object System.Windows.Forms.OpenFileDialog; \
+        $d.Filter='Save archives (*.zip)|*.zip'; \
+        $d.Title='Import GTA VI Save Archive'; \
+        if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.FileName }";
+    let picked = Command::new("powershell.exe")
+        .args(["-NoProfile", "-STA", "-Command", pick_script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("dialog failed: {e}"))?;
+    let zip_path = String::from_utf8_lossy(&picked.stdout).trim().to_string();
+    if zip_path.is_empty() {
+        return Ok(json!({ "cancelled": true }));
+    }
+    if p.saves_dir.is_dir() {
+        let _ = make_backup_archive(p, "auto-before-import", "");
+    }
+    let zip_s = zip_path.replace('\'', "''");
+    let script = format!(
+        "$ErrorActionPreference='Stop'; \
+         $zip='{zip_s}'; $saves='{saves_s}'; $slotRoot='{slot_root_s}'; \
+         $tmp=Join-Path $env:TEMP (\"vice8-save-import-$PID-\" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
+         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
+         try {{ \
+           Expand-Archive -Path $zip -DestinationPath $tmp -Force; \
+           $hasTop=Get-ChildItem -Path $tmp -Directory -Recurse | Where-Object {{ $_.Name -eq '0009000000000001' }} | Select-Object -First 1; \
+           if ($hasTop) {{ \
+             New-Item -ItemType Directory -Force -Path $saves | Out-Null; \
+             Copy-Item -Path $hasTop.FullName -Destination $saves -Recurse -Force; \
+           }} else {{ \
+             $containers=@(Get-ChildItem -Path $tmp -Directory -Recurse | Where-Object {{ $_.Name -match '^(SARC|Player~|SettingsProfileSettings~)' }}); \
+             if ($containers.Count -eq 0) {{ throw 'No GTA VI save containers found in archive.' }}; \
+             New-Item -ItemType Directory -Force -Path $slotRoot | Out-Null; \
+             foreach ($c in $containers) {{ \
+               Copy-Item -Path $c.FullName -Destination (Join-Path $slotRoot $c.Name) -Recurse -Force; \
+             }} \
+           }}; \
+           [System.IO.Path]::GetFileName($zip) \
+         }} finally {{ \
+           Remove-Item -Path $tmp -Recurse -Force -ErrorAction SilentlyContinue \
+         }}"
+    );
+    let imported = run_ps(&script)?;
+    Ok(json!({ "imported": imported, "saves": list_saves_json(p) }))
+}
+
+fn delete_save_backup(p: &Paths, file: &str) -> Result<Value, String> {
+    if file.is_empty()
+        || file.contains(['/', '\\'])
+        || file.contains("..")
+        || !file.to_ascii_lowercase().ends_with(".zip")
+    {
+        return Err("Invalid backup filename.".to_string());
+    }
+    let target = p.save_backups_dir.join(file);
+    if !target.is_file() {
+        return Err("Backup archive not found.".to_string());
+    }
+    fs::remove_file(&target).map_err(|e| format!("delete failed: {e}"))?;
+    Ok(list_saves_json(p))
+}
+
 fn check_github_update() -> Result<Value, String> {
     let script = format!(
         "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
@@ -623,6 +1309,34 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         }
         "pc_check" => Ok(pc_check_json(p)),
         "list_mods" => Ok(list_mods_json(p)),
+        "list_saves" => Ok(list_saves_json(p)),
+        "create_save_backup" => {
+            let label = data["label"].as_str().unwrap_or("");
+            create_save_backup(p, label)
+        }
+        "restore_save_backup" => {
+            let file = data["file"].as_str().ok_or("missing file")?;
+            restore_save_backup(p, file)
+        }
+        "import_save_zip" => import_save_zip(p),
+        "delete_save_backup" => {
+            let file = data["file"].as_str().ok_or("missing file")?;
+            delete_save_backup(p, file)
+        }
+        "catalog_mods" => Ok(curated_mod_catalog(p)),
+        "search_github_mods" => {
+            let query = data["query"].as_str().unwrap_or("");
+            search_github_mods(p, query)
+        }
+        "install_github_mod" => {
+            let repo = data["repo"].as_str().ok_or("missing repo")?;
+            let hint = data["asset_hint"].as_str().unwrap_or("");
+            install_github_mod(p, repo, hint)
+        }
+        "delete_mod" => {
+            let file = data["file"].as_str().ok_or("missing file")?;
+            delete_mod(p, file)
+        }
         "toggle_mod" => {
             let file = data["file"].as_str().ok_or("missing file")?;
             toggle_mod(p, file)
@@ -654,8 +1368,23 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         "launch_game" => spawn_session(p, false, data),
         "warm_shaders" => spawn_session(p, true, data),
         "open_folder" => {
+            if let Some(sel) = data["select_path"].as_str() {
+                let sp = PathBuf::from(sel);
+                if sp.exists() {
+                    Command::new("explorer.exe")
+                        .arg(format!("/select,{}", sp.to_string_lossy()))
+                        .spawn()
+                        .map_err(|e| e.to_string())?;
+                    return Ok(json!({ "ok": true }));
+                }
+                return Err("File not found".to_string());
+            }
             let target = match data["kind"].as_str().unwrap_or("") {
                 "saves" => p.saves_dir.clone(),
+                "backups" => {
+                    let _ = fs::create_dir_all(&p.save_backups_dir);
+                    p.save_backups_dir.clone()
+                }
                 "runs" => p.runs_dir.clone(),
                 "mods" => {
                     let _ = fs::create_dir_all(&p.mods_dir);
@@ -693,6 +1422,8 @@ fn main() {
             "vram": get_vram_json(&paths),
             "pc_check": pc_check_json(&paths),
             "mods": list_mods_json(&paths),
+            "saves": list_saves_json(&paths),
+            "catalog": curated_mod_catalog(&paths),
             "runs_count": list_runs(&paths).as_array().map(|a| a.len()).unwrap_or(0),
             "coast_exists": paths.coast_png.is_file(),
         });
@@ -705,6 +1436,7 @@ fn main() {
 
     let window = WindowBuilder::new()
         .with_title("VICE8  •  Launcher")
+        .with_window_icon(Icon::from_rgba(APP_ICON_RGBA.to_vec(), 64, 64).ok())
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(1140.0, 720.0))
         .with_min_inner_size(LogicalSize::new(920.0, 600.0))

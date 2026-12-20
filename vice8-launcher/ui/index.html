@@ -85,11 +85,17 @@
     position: relative; z-index: 2;
   }
   .brand {
-    display: flex; align-items: center; gap: 9px;
+    display: flex; align-items: center; gap: 10px;
     padding: 4px 6px 26px; cursor: grab;
   }
-  .brand svg { width: 30px; height: 19px; flex-shrink: 0; }
-  .brand span {
+  .brand-vi {
+    font-size: 25px; font-weight: 900; font-style: italic;
+    line-height: 1; letter-spacing: -0.05em; padding: 0 5px 0 1px;
+    background: var(--accent-grad); -webkit-background-clip: text;
+    background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 10px var(--accent-glow));
+  }
+  .brand-name {
     font-size: 21px; font-weight: 900; font-style: italic;
     letter-spacing: 0.4px; color: #fff;
   }
@@ -340,6 +346,121 @@
     background: var(--card); border: 1px dashed var(--border-strong); border-radius: 14px;
     padding: 34px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6;
   }
+  .mod-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .btn-del {
+    height: 30px; min-width: 30px; padding: 0 9px; border-radius: 8px;
+    border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03);
+    color: var(--muted); font: inherit; font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .btn-del:hover { color: #fff; border-color: rgba(229, 57, 85, 0.65); background: rgba(229, 57, 85, 0.22); }
+  .btn-del.confirm { color: #fff; border-color: #e53955; background: #e53955; }
+
+  /* Mod browser */
+  .mod-tabs {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; max-width: 1480px; margin: 0 auto 12px; flex-shrink: 0;
+  }
+  .seg-tabs {
+    display: inline-flex; gap: 4px; padding: 3px; border-radius: 10px;
+    background: var(--soft); border: 1px solid var(--border);
+  }
+  .seg-tab {
+    height: 30px; padding: 0 14px; border: none; border-radius: 7px;
+    background: transparent; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .seg-tab:hover { color: #fff; }
+  .seg-tab.active { background: var(--accent-soft); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 77, 136, 0.35); }
+  .mod-pane { display: none; flex: 1; flex-direction: column; min-height: 0; width: 100%; max-width: 1480px; margin: 0 auto; }
+  .mod-pane.active { display: flex; }
+  .browser-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-shrink: 0; }
+  .search-input {
+    flex: 1; height: 36px; padding: 0 13px; border-radius: 9px;
+    background: var(--soft); border: 1px solid var(--border-strong);
+    color: var(--text); font: inherit; font-size: 12.5px; outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--dim); }
+  .cat-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; flex-shrink: 0; }
+  .cat-pill {
+    height: 28px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03);
+    color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .cat-pill:hover { color: #fff; border-color: var(--border-strong); }
+  .cat-pill.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+  .browser-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+    flex: 1; min-height: 0; overflow-y: auto; align-content: start; padding-right: 4px;
+  }
+  .b-card {
+    background: var(--card); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px;
+    display: flex; flex-direction: column; gap: 9px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+  }
+  .b-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .b-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .b-title { font-size: 14.5px; font-weight: 800; color: #fff; line-height: 1.25; }
+  .b-repo { font-size: 11px; color: var(--dim); font-family: Consolas, monospace; margin-top: 2px; }
+  .b-badges { display: flex; gap: 5px; align-items: center; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .b-cat {
+    padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.4px;
+    background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); color: #cfd7ec;
+    text-transform: uppercase;
+  }
+  .b-stars {
+    padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 700;
+    background: rgba(255, 177, 122, 0.12); border: 1px solid rgba(255, 177, 122, 0.32); color: var(--warn);
+  }
+  .status-ok {
+    padding: 3px 7px; border-radius: 6px; font-size: 10px; font-weight: 700;
+    background: rgba(56, 228, 198, 0.14); border: 1px solid rgba(56, 228, 198, 0.36); color: var(--good);
+  }
+  .b-desc { font-size: 12px; line-height: 1.48; color: var(--muted); flex: 1; min-height: 35px; }
+  .b-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+  .b-foot .btn { height: 32px; font-size: 12px; padding: 0 13px; }
+
+  /* Save manager */
+  .saves-layout {
+    flex: 1; min-height: 0; width: 100%; max-width: 1480px; margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1.15fr; gap: 14px;
+  }
+  .save-panel {
+    background: var(--card); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 15px; padding: 16px 18px;
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  .save-panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 12px; flex-shrink: 0;
+  }
+  .save-panel-head h3 { font-size: 13.5px; font-weight: 800; color: #fff; }
+  .save-panel-head span { font-size: 11.5px; color: var(--muted); }
+  .save-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; }
+  .save-row {
+    background: var(--soft); border: 1px solid var(--border); border-radius: 11px;
+    padding: 11px 13px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .save-meta { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .save-kind {
+    padding: 3px 7px; border-radius: 6px; font-size: 9.5px; font-weight: 800; letter-spacing: 0.45px;
+    flex-shrink: 0; border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.06); color: #dce3f5;
+  }
+  .save-kind.AUTO { background: rgba(56, 228, 198, 0.14); border-color: rgba(56, 228, 198, 0.36); color: var(--good); }
+  .save-kind.SLOT { background: var(--accent-soft); border-color: rgba(255, 77, 136, 0.38); color: var(--accent); }
+  .save-kind.PROFILE { background: rgba(96, 165, 250, 0.14); border-color: rgba(96, 165, 250, 0.36); color: #7db4ff; }
+  .save-kind.CFG { background: rgba(255, 177, 122, 0.12); border-color: rgba(255, 177, 122, 0.32); color: var(--warn); }
+  .save-name { font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .save-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .save-size { font-size: 11.5px; font-weight: 700; color: #dce3f5; white-space: nowrap; flex-shrink: 0; }
+  .bak-create { display: flex; gap: 8px; margin-bottom: 12px; flex-shrink: 0; }
+  .bak-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .bak-actions .btn { height: 29px; padding: 0 10px; font-size: 11.5px; border-radius: 7px; }
+  .bak-actions .btn.confirm { background: var(--accent-grad); border: none; color: #fff; }
 
   /* Telemetry */
   .tele-layout { flex: 1; min-height: 0; width: 100%; max-width: 1480px; margin: 0 auto; display: grid; grid-template-columns: clamp(248px, 18vw, 310px) 1fr; gap: 14px; }
@@ -412,11 +533,8 @@
   <!-- LEFT SIDEBAR -->
   <aside class="sidebar">
     <div class="brand" id="dragBrand">
-      <svg viewBox="0 0 39 24" fill="none">
-        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#FF3B7F"/><stop offset="100%" stop-color="#FF7A59"/></linearGradient></defs>
-        <path d="M0,24 L10,0 17,0 7,24Z M11,24 L21,0 28,0 18,24Z M22,24 L32,0 39,0 29,24Z" fill="url(#lg)"/>
-      </svg>
-      <span>VICE8</span>
+      <span class="brand-vi">VI</span>
+      <span class="brand-name">VICE8</span>
     </div>
 
     <div class="nav-label" data-i18n="nav">НАВИГАЦИЯ</div>
@@ -436,7 +554,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
       <span data-i18n="diag">Диагностика</span>
     </button>
-    <button class="nav-item" id="btnSavesNav">
+    <button class="nav-item" data-page="saves">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
       <span data-i18n="saves">Сохранения</span>
     </button>
@@ -448,7 +566,7 @@
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.1.1</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.0</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -556,7 +674,31 @@
           <button class="btn" id="btnRefreshMods" style="width:36px;padding:0;font-size:15px" title="Refresh">↻</button>
         </div>
       </div>
-      <div class="mods-list" id="modsList"></div>
+      <div class="mod-tabs">
+        <div class="seg-tabs">
+          <button class="seg-tab active" data-mod-tab="installed" data-i18n="mods_tab_installed">Установленные</button>
+          <button class="seg-tab" data-mod-tab="browser" data-i18n="mods_tab_browser">Браузер модов</button>
+        </div>
+        <span id="modsCountLabel" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <div class="mod-pane active" id="modsInstalledPane">
+        <div class="mods-list" id="modsList"></div>
+      </div>
+      <div class="mod-pane" id="modsBrowserPane">
+        <div class="browser-bar">
+          <input class="search-input" id="modSearch" type="text" placeholder="Поиск модов (напр. trainer, coop, drone)…" />
+          <button class="btn btn-primary" id="btnSearchGh" data-i18n="mod_search_btn">GitHub</button>
+          <button class="btn" id="btnResetCatalog" data-i18n="mod_catalog_btn">Каталог</button>
+        </div>
+        <div class="cat-pills" id="catPills">
+          <button class="cat-pill active" data-cat="all" data-i18n="cat_all">Все</button>
+          <button class="cat-pill" data-cat="trainer" data-i18n="cat_trainer">Трейнеры</button>
+          <button class="cat-pill" data-cat="gameplay" data-i18n="cat_gameplay">Геймплей</button>
+          <button class="cat-pill" data-cat="framework" data-i18n="cat_framework">Фреймворки</button>
+          <button class="cat-pill" data-cat="utility" data-i18n="cat_utility">Утилиты</button>
+        </div>
+        <div class="browser-grid" id="browserGrid"></div>
+      </div>
     </section>
 
     <!-- PC CHECK -->
@@ -569,6 +711,43 @@
         <button class="btn" id="btnRecheck" data-i18n="recheck">Обновить проверку</button>
       </div>
       <div class="diag-grid" id="diagGrid"></div>
+    </section>
+
+    <!-- SAVES -->
+    <section class="page" id="page-saves">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="saves_title">Менеджер сохранений</h2>
+          <p id="savesPathNote">vice8\data\7952987A\saves</p>
+        </div>
+        <div class="pill-group">
+          <button class="btn" id="btnImportSave" data-i18n="save_import">Импорт ZIP</button>
+          <button class="btn" id="btnOpenSaves" data-i18n="open_folder">Открыть папку</button>
+          <button class="btn" id="btnRefreshSaves" style="width:36px;padding:0;font-size:15px" title="Refresh">↻</button>
+        </div>
+      </div>
+
+      <div class="saves-layout">
+        <div class="save-panel">
+          <div class="save-panel-head">
+            <h3 data-i18n="saves_slots_title">Слоты игры</h3>
+            <span id="savesTotalSize">—</span>
+          </div>
+          <div class="save-list" id="saveSlotsList"></div>
+        </div>
+
+        <div class="save-panel">
+          <div class="save-panel-head">
+            <h3 data-i18n="saves_backups_title">Резервные копии</h3>
+            <button class="btn" id="btnOpenBackups" style="height:26px;padding:0 9px;font-size:11px" data-i18n="saves_backups_dir">Папка бэкапов</button>
+          </div>
+          <div class="bak-create">
+            <input class="search-input" id="saveLabel" type="text" placeholder="Метка бэкапа (напр. до миссии)…" style="height:34px" />
+            <button class="btn btn-primary" id="btnCreateBackup" style="height:34px;white-space:nowrap" data-i18n="save_create_bak">Создать бэкап</button>
+          </div>
+          <div class="save-list" id="saveBackupsList"></div>
+        </div>
+      </div>
     </section>
 
     <!-- TELEMETRY -->
@@ -670,7 +849,20 @@ const I18N = {
     adv: ["Авто · предупреждения", "Всегда показывать", "Тихо · только отчёт", "Выключен"],
     diag_names: { gpu: "Видеокарта и VRAM", ram: "ОЗУ и файл подкачки", cache: "Кэш шейдеров и пайплайнов", disk: "Свободное место на диске", rdna2: "Безопасный профиль RDNA 2", game: "Файлы игры" },
     mods_title: "Моды", mods_note: "Автозагрузка .asi и .dll из папки vice8\\mods\\", mods_enable: "Включить моды",
-    mods_empty: "В папке vice8\\mods\\ пока нет модов. Положите сюда файлы .asi или .dll и нажмите ↻.",
+    mods_empty: "В папке vice8\\mods\\ пока нет модов. Положите сюда файлы .asi или .dll или откройте «Браузер модов».",
+    mods_tab_installed: "Установленные", mods_tab_browser: "Браузер модов",
+    mod_search_ph: "Поиск модов (напр. trainer, coop, drone)…", mod_search_btn: "GitHub", mod_catalog_btn: "Каталог",
+    cat_all: "Все", cat_trainer: "Трейнеры", cat_gameplay: "Геймплей", cat_framework: "Фреймворки", cat_utility: "Утилиты",
+    mod_installed: "Установлен", mod_install: "Установить", mod_reinstall: "Переустановить", mod_installing: "Загрузка…",
+    mod_manual_open: "Автоустановка недоступна — открыл страницу релизов на GitHub.", mod_install_ok: "Мод установлен:",
+    mod_del_confirm: "Удалить?", mod_deleted: "Мод удалён.", mod_browser_empty: "Ничего не найдено.", mod_searching: "Поиск на GitHub…",
+    saves_title: "Менеджер сохранений", saves_slots_title: "Слоты игры", saves_backups_title: "Резервные копии",
+    saves_backups_dir: "Папка бэкапов", save_import: "Импорт ZIP", save_create_bak: "Создать бэкап",
+    save_label_ph: "Метка бэкапа (напр. before-mission)…", save_restore: "Восстановить", save_restore_confirm: "Точно?",
+    save_show: "Показать", save_slots_empty: "Слоты сохранений не найдены.",
+    save_backups_empty: "Пока нет резервных копий. Нажмите «Создать бэкап», чтобы сохранить текущий прогресс.",
+    save_bak_ok: "Бэкап создан:", save_restored_ok: "Восстановлено (страховочный бэкап сохранён).",
+    save_imported_ok: "Сохранение импортировано:", save_bak_deleted: "Бэкап удалён.",
   },
   en: {
     nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry",
@@ -690,7 +882,20 @@ const I18N = {
     adv: ["Auto · warnings only", "Always show", "Silent · report only", "Off"],
     diag_names: { gpu: "GPU & VRAM", ram: "RAM & Pagefile", cache: "Shader & Pipeline Cache", disk: "Disk Space", rdna2: "RDNA 2 Safety Profile", game: "Game Files" },
     mods_title: "Mods", mods_note: "Auto-load .asi and .dll plugins from vice8\\mods\\", mods_enable: "Enable mods",
-    mods_empty: "No mods found in vice8\\mods\\ yet. Drop .asi or .dll files there and click ↻.",
+    mods_empty: "No mods found in vice8\\mods\\ yet. Drop .asi or .dll files there or open the Mod Browser.",
+    mods_tab_installed: "Installed", mods_tab_browser: "Mod Browser",
+    mod_search_ph: "Search mods (e.g. trainer, coop, drone)…", mod_search_btn: "GitHub", mod_catalog_btn: "Catalog",
+    cat_all: "All", cat_trainer: "Trainers", cat_gameplay: "Gameplay", cat_framework: "Frameworks", cat_utility: "Utilities",
+    mod_installed: "Installed", mod_install: "Install", mod_reinstall: "Reinstall", mod_installing: "Installing…",
+    mod_manual_open: "No auto-installable asset — opened GitHub releases page.", mod_install_ok: "Mod installed:",
+    mod_del_confirm: "Delete?", mod_deleted: "Mod removed.", mod_browser_empty: "Nothing found.", mod_searching: "Searching GitHub…",
+    saves_title: "Save Manager", saves_slots_title: "Game Slots", saves_backups_title: "Backups",
+    saves_backups_dir: "Backups folder", save_import: "Import ZIP", save_create_bak: "Create backup",
+    save_label_ph: "Backup label (e.g. before-mission)…", save_restore: "Restore", save_restore_confirm: "Sure?",
+    save_show: "Show", save_slots_empty: "No save slots found.",
+    save_backups_empty: "No backups yet. Click \"Create backup\" to snapshot your current progress.",
+    save_bak_ok: "Backup created:", save_restored_ok: "Restored (auto safety backup saved).",
+    save_imported_ok: "Save imported:", save_bak_deleted: "Backup deleted.",
   }
 };
 
@@ -807,11 +1012,18 @@ async function refreshVram() {
   try { renderVram(await call("get_vram")); } catch {}
 }
 
+let catalogItems = [], browserMode = "catalog", activeCat = "all", installingRepos = new Set(), delTimers = new Map();
+
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 async function loadMods() {
   const res = await call("list_mods");
   document.getElementById("chkModsGlobal").checked = !!res.enabled;
   const box = document.getElementById("modsList");
   const mods = res.mods || [];
+  document.getElementById("modsCountLabel").textContent = `${mods.length} ${state.lang === "ru" ? "файлов" : "files"}`;
   if (!mods.length) {
     box.innerHTML = `<div class="mods-empty">${I18N[state.lang].mods_empty}</div>`;
     return;
@@ -821,16 +1033,19 @@ async function loadMods() {
     return `
       <div class="mod-row">
         <div class="mod-meta">
-          <span class="mod-kind">${m.kind}</span>
+          <span class="mod-kind">${escHtml(m.kind)}</span>
           <div>
-            <div class="mod-name">${m.name}</div>
-            <div class="mod-size">${m.file}  ·  ${size}</div>
+            <div class="mod-name">${escHtml(m.name)}</div>
+            <div class="mod-size">${escHtml(m.file)}  ·  ${size}</div>
           </div>
         </div>
-        <label class="toggle">
-          <input type="checkbox" data-mod-file="${m.file}" ${m.enabled ? "checked" : ""} />
-          <span class="switch"></span>
-        </label>
+        <div class="mod-actions">
+          <label class="toggle">
+            <input type="checkbox" data-mod-file="${escHtml(m.file)}" ${m.enabled ? "checked" : ""} />
+            <span class="switch"></span>
+          </label>
+          <button class="btn-del" data-del-file="${escHtml(m.file)}" title="Delete">✕</button>
+        </div>
       </div>`;
   }).join("");
   box.querySelectorAll("input[data-mod-file]").forEach(chk => {
@@ -841,6 +1056,248 @@ async function loadMods() {
       } catch (e) { toast(String(e)); loadMods(); }
     };
   });
+  box.querySelectorAll("button[data-del-file]").forEach(btn => {
+    btn.onclick = async () => {
+      const file = btn.dataset.delFile;
+      if (!btn.classList.contains("confirm")) {
+        btn.classList.add("confirm");
+        btn.textContent = I18N[state.lang].mod_del_confirm;
+        clearTimeout(delTimers.get(file));
+        delTimers.set(file, setTimeout(() => {
+          btn.classList.remove("confirm");
+          btn.textContent = "✕";
+        }, 3000));
+        return;
+      }
+      clearTimeout(delTimers.get(file));
+      try {
+        await call("delete_mod", { file });
+        toast(I18N[state.lang].mod_deleted);
+        loadMods();
+        if (browserMode === "catalog") loadModCatalog();
+      } catch (e) { toast(String(e)); }
+    };
+  });
+}
+
+function catLabel(cat) {
+  const t = I18N[state.lang];
+  return ({ trainer: t.cat_trainer, gameplay: t.cat_gameplay, framework: t.cat_framework, utility: t.cat_utility, github: "GitHub" })[cat] || cat;
+}
+
+function renderBrowser() {
+  const t = I18N[state.lang];
+  document.getElementById("modSearch").placeholder = t.mod_search_ph;
+  const grid = document.getElementById("browserGrid");
+  const q = document.getElementById("modSearch").value.trim().toLowerCase();
+  const filtered = catalogItems.filter(it => {
+    if (browserMode === "catalog" && activeCat !== "all" && it.category !== activeCat) return false;
+    if (browserMode === "catalog" && q) {
+      const hay = `${it.name} ${it.repo} ${it.desc_ru || ""} ${it.desc_en || ""}`.toLowerCase();
+      return hay.includes(q);
+    }
+    return true;
+  });
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="mods-empty" style="grid-column:1/-1">${t.mod_browser_empty}</div>`;
+    return;
+  }
+  grid.innerHTML = filtered.map(it => {
+    const desc = state.lang === "ru" ? (it.desc_ru || it.desc || it.desc_en || "") : (it.desc_en || it.desc || it.desc_ru || "");
+    const busy = installingRepos.has(it.repo);
+    const btnText = busy ? t.mod_installing : (it.installed ? t.mod_reinstall : t.mod_install);
+    const badgeInstalled = it.installed ? `<span class="status-ok">${t.mod_installed}${it.installed_tag ? " " + escHtml(it.installed_tag) : ""}</span>` : "";
+    const badgeStars = typeof it.stars === "number" ? `<span class="b-stars">★ ${it.stars}</span>` : "";
+    return `
+      <div class="b-card">
+        <div class="b-head">
+          <div style="min-width:0">
+            <div class="b-title">${escHtml(it.name)}</div>
+            <div class="b-repo">${escHtml(it.repo)}</div>
+          </div>
+          <div class="b-badges">
+            ${badgeInstalled}
+            ${badgeStars}
+            <span class="b-cat">${escHtml(catLabel(it.category))}</span>
+          </div>
+        </div>
+        <div class="b-desc">${escHtml(desc)}</div>
+        <div class="b-foot">
+          <button class="btn ${it.installed ? "" : "btn-primary"}" data-install-repo="${escHtml(it.repo)}" data-asset-hint="${escHtml(it.asset_hint || ".zip")}" ${busy ? "disabled" : ""}>${btnText}</button>
+          <button class="btn" data-open-url="${escHtml(it.url)}">GitHub ↗</button>
+        </div>
+      </div>`;
+  }).join("");
+  grid.querySelectorAll("button[data-open-url]").forEach(b => {
+    b.onclick = () => call("open_url", { url: b.dataset.openUrl });
+  });
+  grid.querySelectorAll("button[data-install-repo]").forEach(b => {
+    b.onclick = async () => {
+      const repo = b.dataset.installRepo;
+      const hint = b.dataset.assetHint;
+      installingRepos.add(repo);
+      renderBrowser();
+      try {
+        const res = await call("install_github_mod", { repo, asset_hint: hint });
+        if (res.installed) {
+          toast(`${t.mod_install_ok} ${repo}${res.tag ? " " + res.tag : ""}`);
+          await loadMods();
+          if (browserMode === "catalog") {
+            await loadModCatalog();
+          } else {
+            catalogItems = catalogItems.map(x => x.repo === repo ? { ...x, installed: true, installed_tag: res.tag || "" } : x);
+          }
+        } else if (res.open_url) {
+          toast(t.mod_manual_open);
+          call("open_url", { url: res.open_url });
+        }
+      } catch (e) {
+        toast(String(e));
+      } finally {
+        installingRepos.delete(repo);
+        renderBrowser();
+      }
+    };
+  });
+}
+
+async function loadModCatalog() {
+  browserMode = "catalog";
+  document.getElementById("catPills").style.display = "flex";
+  catalogItems = await call("catalog_mods");
+  renderBrowser();
+}
+
+async function runGithubModSearch() {
+  const q = document.getElementById("modSearch").value.trim();
+  if (!q) {
+    loadModCatalog();
+    return;
+  }
+  const grid = document.getElementById("browserGrid");
+  grid.innerHTML = `<div class="mods-empty" style="grid-column:1/-1">${I18N[state.lang].mod_searching}</div>`;
+  try {
+    browserMode = "search";
+    document.getElementById("catPills").style.display = "none";
+    catalogItems = await call("search_github_mods", { query: q });
+    renderBrowser();
+  } catch (e) {
+    toast(String(e));
+    loadModCatalog();
+  }
+}
+
+let lastSaves = null, bakTimers = new Map();
+
+function fmtSizeKb(kb) {
+  return kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb} KB`;
+}
+
+function fmtTime(sec) {
+  if (!sec) return "—";
+  return new Date(sec * 1000).toLocaleString(state.lang === "ru" ? "ru-RU" : "en-US", {
+    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+  });
+}
+
+function renderSaves(data) {
+  lastSaves = data;
+  const t = I18N[state.lang];
+  document.getElementById("saveLabel").placeholder = t.save_label_ph;
+  document.getElementById("savesPathNote").textContent = data.saves_dir || "vice8\\data\\7952987A\\saves";
+  document.getElementById("savesTotalSize").textContent = fmtSizeKb(data.total_kb || 0);
+
+  const slotsBox = document.getElementById("saveSlotsList");
+  const slots = data.slots || [];
+  if (!slots.length) {
+    slotsBox.innerHTML = `<div class="mods-empty">${t.save_slots_empty}</div>`;
+  } else {
+    slotsBox.innerHTML = slots.map(s => {
+      const lbl = state.lang === "ru" ? s.label_ru : s.label_en;
+      return `
+        <div class="save-row">
+          <div class="save-meta">
+            <span class="save-kind ${escHtml(s.kind)}">${escHtml(s.kind)}</span>
+            <div style="min-width:0">
+              <div class="save-name">${escHtml(lbl)}</div>
+              <div class="save-sub">${fmtTime(s.mtime)}  ·  ${escHtml(s.folder.split("~")[0])}</div>
+            </div>
+          </div>
+          <div class="save-size">${fmtSizeKb(s.size_kb || 0)}</div>
+        </div>`;
+    }).join("");
+  }
+
+  const bakBox = document.getElementById("saveBackupsList");
+  const baks = data.backups || [];
+  if (!baks.length) {
+    bakBox.innerHTML = `<div class="mods-empty">${t.save_backups_empty}</div>`;
+    return;
+  }
+  bakBox.innerHTML = baks.map(b => `
+    <div class="save-row">
+      <div class="save-meta" style="min-width:0">
+        <div style="min-width:0">
+          <div class="save-name" title="${escHtml(b.file)}">${escHtml(b.label)}</div>
+          <div class="save-sub">${fmtTime(b.mtime)}  ·  ${fmtSizeKb(b.size_kb || 0)}</div>
+        </div>
+      </div>
+      <div class="bak-actions">
+        <button class="btn" data-restore-bak="${escHtml(b.file)}">${t.save_restore}</button>
+        <button class="btn" data-show-bak="${escHtml(b.path)}" title="${t.save_show}">↗</button>
+        <button class="btn-del" data-del-bak="${escHtml(b.file)}" title="Delete">✕</button>
+      </div>
+    </div>`).join("");
+
+  bakBox.querySelectorAll("button[data-show-bak]").forEach(btn => {
+    btn.onclick = () => call("open_folder", { select_path: btn.dataset.showBak }).catch(e => toast(String(e)));
+  });
+  bakBox.querySelectorAll("button[data-restore-bak]").forEach(btn => {
+    btn.onclick = async () => {
+      const file = btn.dataset.restoreBak;
+      if (!btn.classList.contains("confirm")) {
+        btn.classList.add("confirm");
+        btn.textContent = t.save_restore_confirm;
+        clearTimeout(bakTimers.get("r:" + file));
+        bakTimers.set("r:" + file, setTimeout(() => {
+          btn.classList.remove("confirm");
+          btn.textContent = I18N[state.lang].save_restore;
+        }, 3000));
+        return;
+      }
+      clearTimeout(bakTimers.get("r:" + file));
+      try {
+        const res = await call("restore_save_backup", { file });
+        renderSaves(res.saves);
+        toast(I18N[state.lang].save_restored_ok);
+      } catch (e) { toast(String(e)); }
+    };
+  });
+  bakBox.querySelectorAll("button[data-del-bak]").forEach(btn => {
+    btn.onclick = async () => {
+      const file = btn.dataset.delBak;
+      if (!btn.classList.contains("confirm")) {
+        btn.classList.add("confirm");
+        btn.textContent = t.mod_del_confirm;
+        clearTimeout(bakTimers.get("d:" + file));
+        bakTimers.set("d:" + file, setTimeout(() => {
+          btn.classList.remove("confirm");
+          btn.textContent = "✕";
+        }, 3000));
+        return;
+      }
+      clearTimeout(bakTimers.get("d:" + file));
+      try {
+        const res = await call("delete_save_backup", { file });
+        renderSaves(res);
+        toast(I18N[state.lang].save_bak_deleted);
+      } catch (e) { toast(String(e)); }
+    };
+  });
+}
+
+async function loadSaves() {
+  try { renderSaves(await call("list_saves")); } catch (e) { toast(String(e)); }
 }
 
 async function loadDiag() {
@@ -905,16 +1362,70 @@ document.querySelectorAll(".nav-item[data-page]").forEach(btn => {
     document.querySelectorAll(".nav-item[data-page]").forEach(b => b.classList.toggle("active", b === btn));
     document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === `page-${pg}`));
     if (pg === "mods") loadMods();
+    if (pg === "saves") loadSaves();
     if (pg === "diag") loadDiag();
     if (pg === "telemetry") loadRuns();
   };
 });
 document.getElementById("btnOpenMods").onclick = () => call("open_folder", { kind: "mods" });
-document.getElementById("btnRefreshMods").onclick = loadMods;
+document.getElementById("btnRefreshMods").onclick = () => {
+  loadMods();
+  if (document.getElementById("modsBrowserPane").classList.contains("active")) {
+    browserMode === "catalog" ? loadModCatalog() : runGithubModSearch();
+  }
+};
 document.getElementById("chkModsGlobal").onchange = async (e) => {
   await call("set_mods_enabled", { enabled: e.target.checked });
 };
-document.getElementById("btnSavesNav").onclick = () => call("open_folder", { kind: "saves" });
+document.querySelectorAll(".seg-tab[data-mod-tab]").forEach(btn => {
+  btn.onclick = () => {
+    const tab = btn.dataset.modTab;
+    document.querySelectorAll(".seg-tab[data-mod-tab]").forEach(b => b.classList.toggle("active", b === btn));
+    document.getElementById("modsInstalledPane").classList.toggle("active", tab === "installed");
+    document.getElementById("modsBrowserPane").classList.toggle("active", tab === "browser");
+    if (tab === "browser" && !catalogItems.length) loadModCatalog();
+    if (tab === "browser") renderBrowser();
+  };
+});
+document.querySelectorAll(".cat-pill[data-cat]").forEach(btn => {
+  btn.onclick = () => {
+    activeCat = btn.dataset.cat;
+    document.querySelectorAll(".cat-pill[data-cat]").forEach(b => b.classList.toggle("active", b === btn));
+    renderBrowser();
+  };
+});
+document.getElementById("modSearch").addEventListener("input", () => {
+  if (browserMode === "catalog") renderBrowser();
+});
+document.getElementById("modSearch").addEventListener("keydown", e => {
+  if (e.key === "Enter") runGithubModSearch();
+});
+document.getElementById("btnSearchGh").onclick = runGithubModSearch;
+document.getElementById("btnResetCatalog").onclick = () => {
+  document.getElementById("modSearch").value = "";
+  loadModCatalog();
+};
+document.getElementById("btnOpenSaves").onclick = () => call("open_folder", { kind: "saves" });
+document.getElementById("btnOpenBackups").onclick = () => call("open_folder", { kind: "backups" });
+document.getElementById("btnRefreshSaves").onclick = loadSaves;
+document.getElementById("btnCreateBackup").onclick = async () => {
+  const inp = document.getElementById("saveLabel");
+  try {
+    const res = await call("create_save_backup", { label: inp.value.trim() });
+    inp.value = "";
+    renderSaves(res.saves);
+    toast(`${I18N[state.lang].save_bak_ok} ${res.file}`);
+  } catch (e) { toast(String(e)); }
+};
+document.getElementById("btnImportSave").onclick = async () => {
+  try {
+    const res = await call("import_save_zip");
+    if (res && res.imported) {
+      renderSaves(res.saves);
+      toast(`${I18N[state.lang].save_imported_ok} ${res.imported}`);
+    }
+  } catch (e) { toast(String(e)); }
+};
 document.getElementById("btnOpenRuns").onclick = () => call("open_folder", { kind: "runs" });
 document.getElementById("btnShowRun").onclick = () => selectedRun && call("open_folder", { path: selectedRun });
 document.getElementById("btnRescan").onclick = loadRuns;
