@@ -27,24 +27,30 @@
     --vram-warn: linear-gradient(90deg, #f59e0b 0%, #ff4d6d 100%);
     --glow-a: rgba(255, 59, 127, 0.16);
     --glow-b: rgba(56, 189, 248, 0.10);
+    --hero-a: rgba(255, 59, 127, 0.36);
+    --hero-b: rgba(255, 122, 89, 0.24);
+    --hero-c: rgba(56, 189, 248, 0.20);
   }
   [data-theme="obsidian"] {
     --bg: #08090c; --sidebar: #0d0f14; --card: rgba(20, 23, 32, 0.80); --card-solid: #141720;
     --soft: rgba(14, 17, 24, 0.85); --accent: #38bdf8; --accent-soft: rgba(56, 189, 248, 0.16);
     --accent-grad: linear-gradient(95deg, #38bdf8 0%, #6366f1 100%); --accent-glow: rgba(56, 189, 248, 0.36);
     --glow-a: rgba(56, 189, 248, 0.14); --glow-b: rgba(99, 102, 241, 0.10);
+    --hero-a: rgba(56, 189, 248, 0.28); --hero-b: rgba(99, 102, 241, 0.24); --hero-c: rgba(148, 163, 184, 0.12);
   }
   [data-theme="leonida"] {
     --bg: #0b0812; --sidebar: #120d1e; --card: rgba(25, 19, 40, 0.80); --card-solid: #191328;
     --soft: rgba(18, 13, 30, 0.85); --accent: #ff6e61; --accent-soft: rgba(255, 110, 97, 0.18);
     --accent-grad: linear-gradient(95deg, #ff5e62 0%, #ff9966 100%); --accent-glow: rgba(255, 94, 98, 0.40);
     --glow-a: rgba(255, 94, 98, 0.16); --glow-b: rgba(255, 153, 102, 0.10);
+    --hero-a: rgba(255, 94, 98, 0.36); --hero-b: rgba(255, 153, 102, 0.26); --hero-c: rgba(168, 85, 247, 0.22);
   }
   [data-theme="ocean"] {
     --bg: #060d12; --sidebar: #09151d; --card: rgba(14, 31, 42, 0.80); --card-solid: #0e1f2a;
     --soft: rgba(10, 22, 31, 0.85); --accent: #2dd4bf; --accent-soft: rgba(45, 212, 191, 0.16);
     --accent-grad: linear-gradient(95deg, #14b8a6 0%, #38bdf8 100%); --accent-glow: rgba(20, 184, 166, 0.38);
     --glow-a: rgba(20, 184, 166, 0.16); --glow-b: rgba(56, 189, 248, 0.11);
+    --hero-a: rgba(20, 184, 166, 0.32); --hero-b: rgba(56, 189, 248, 0.26); --hero-c: rgba(14, 165, 233, 0.18);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
@@ -154,15 +160,32 @@
   .page.active { display: flex; }
   @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 
-  /* Hero */
+  /* Hero (pure theme-reactive mesh/aurora backdrop — zero photo) */
   .hero {
     flex: 1; position: relative; border-radius: 16px; overflow: hidden;
     border: 1px solid var(--border-strong);
-    background: #0b0d14 url("http://vice8.localhost/coast.png") right center / cover no-repeat;
+    background:
+      radial-gradient(64% 88% at 86% 24%, var(--hero-a), transparent 64%),
+      radial-gradient(56% 78% at 68% 82%, var(--hero-b), transparent 68%),
+      radial-gradient(48% 68% at 18% 92%, var(--hero-c), transparent 66%),
+      linear-gradient(135deg, #0b0f1c 0%, #090c16 55%, #0d111f 100%);
+    transition: background 0.4s ease;
   }
   .hero::before {
-    content: ""; position: absolute; inset: 0;
-    background: linear-gradient(96deg, rgba(7, 9, 15, 0.84) 0%, rgba(10, 14, 25, 0.52) 34%, rgba(10, 13, 22, 0.16) 62%, rgba(7, 9, 15, 0) 88%);
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(75% 85% at 72% 45%, #000 0%, transparent 100%);
+    -webkit-mask-image: radial-gradient(75% 85% at 72% 45%, #000 0%, transparent 100%);
+  }
+  .hero::after {
+    content: "VI"; position: absolute; right: 4%; bottom: -8%;
+    font-size: clamp(220px, 28vw, 460px); font-weight: 900; font-style: italic;
+    line-height: 0.86; letter-spacing: -0.04em;
+    color: rgba(255, 255, 255, 0.032); pointer-events: none;
+    user-select: none;
   }
   .hero-content {
     position: relative; z-index: 2; height: 100%;
@@ -425,7 +448,7 @@
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.1.0</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.1.1</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>

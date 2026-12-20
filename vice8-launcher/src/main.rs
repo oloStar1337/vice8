@@ -16,7 +16,7 @@ use wry::http::{header, Response};
 use wry::WebViewBuilder;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-const CURRENT_VERSION: &str = "1.1.0";
+const CURRENT_VERSION: &str = "1.1.1";
 const REPO_SLUG: &str = "oloStar1337/vice8";
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
