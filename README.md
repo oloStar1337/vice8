@@ -2,6 +2,8 @@
 
 High-performance Windows D3D12 compatibility layer and **native Rust WebView2 launcher** tuned for **8 GB RDNA 2 GPUs** (with Zen 4 Fat LTO optimization).
 
+![VICE8 Launcher — Home](docs/preview-home.png)
+
 > **Disclaimer:** This repository contains **NO game files**, **NO copyrighted assets**, **NO saves**, and **NO proprietary third-party DLLs**. Users must supply their own legally obtained files.
 
 ## Highlights (v1.2.0)
@@ -28,6 +30,12 @@ High-performance Windows D3D12 compatibility layer and **native Rust WebView2 la
   - `exact_chain()` integer reassociation and boolean absorption for repeated SSA values.
   - Conservative `flags::EARLY_DEPTH` (`quad_masked` + `may_test_depth_first()`).
   - Wave32 pixel lane guards and native `RT-HOST` ray queries.
+
+## Screenshots
+
+| Mod Browser | Save Manager |
+| :---: | :---: |
+| ![VICE8 Mod Browser](docs/preview-mods.png) | ![VICE8 Save Manager](docs/preview-saves.png) |
 
 ## Building from Source
 
