@@ -3,6 +3,10 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.4] - 2026-12-20
+
+- Fix Mod Browser installer failing with `Existing mod protected: ViceHook.dll` when installing third-party mods such as `Kerosene` that bundle `ViceHook.dll`. Existing `ViceHook.dll` is now skipped and preserved while the requested mod finishes installing.
+
 ## [1.2.3]
 
 - Verify and provision the runtime on Play, warm-up and manual repair. Keep mismatched files intact.
