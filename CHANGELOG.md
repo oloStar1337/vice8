@@ -3,6 +3,10 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.6] - 2026-12-20
+
+- Merge Settings and Preferences into a single **Parameters** (`Settings`) tab organized into three categories: **Graphics**, **System** (engine tuning, Advisor, GPU profiling, FSR 2x reset-keep), and **Launcher** (language, themes, game folder picker).
+
 ## [1.2.5] - 2026-12-20
 
 - Add a dedicated **Preferences** tab below Telemetry for language (`RU`/`EN`), themes (`Vice`/`Obsidian`/`Leonida`/`Ocean`), Advisor, GPU profiling, and `FSR 2x` reset-keep toggle.

@@ -545,7 +545,7 @@
     </button>
     <button class="nav-item" data-page="settings">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M11 15v4"/></svg>
-      <span data-i18n="settings">Настройки</span>
+      <span data-i18n="settings">Параметры</span>
     </button>
     <button class="nav-item" data-page="mods">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/></svg>
@@ -563,15 +563,11 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg>
       <span data-i18n="telemetry">Телеметрия</span>
     </button>
-    <button class="nav-item" data-page="prefs">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg>
-      <span data-i18n="prefs">Параметры</span>
-    </button>
 
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.5</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.6</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -614,20 +610,82 @@
       </div>
     </section>
 
-    <!-- SETTINGS -->
+    <!-- SETTINGS / PARAMETERS -->
     <section class="page" id="page-settings">
       <div class="page-head">
         <div>
-          <h2 data-i18n="settings_title">Графика и производительность</h2>
-          <p data-i18n="settings_note">Перед сохранением автоматически создаётся резервная копия.</p>
+          <h2 data-i18n="settings_title">Параметры</h2>
+          <p data-i18n="settings_note">Перед сохранением параметров игры автоматически создаётся резервная копия.</p>
+        </div>
+        <div class="seg-tabs" id="setCatTabs">
+          <button class="seg-tab active" data-set-tab="graphics" data-i18n="tab_graphics">Графика</button>
+          <button class="seg-tab" data-set-tab="system" data-i18n="tab_system">Система</button>
+          <button class="seg-tab" data-set-tab="launcher" data-i18n="tab_launcher">Лаунчер</button>
         </div>
       </div>
 
-      <div class="panel">
-        <div class="fields-grid" id="fieldsGrid"></div>
+      <div class="panel set-pane" data-set-pane="graphics">
+        <div class="fields-grid" id="fieldsGraphics"></div>
       </div>
 
-      <div class="page-foot">
+      <div class="panel set-pane" data-set-pane="system" style="display:none">
+        <div class="fields-grid" id="fieldsSystem"></div>
+        <div class="settings-extra">
+          <div class="advisor-row">
+            <span data-i18n="advisor">Советник</span>
+            <select class="select" id="advisorSel"></select>
+          </div>
+          <div class="toggles">
+            <label class="toggle">
+              <input type="checkbox" id="chkGpuProfile" />
+              <span class="switch"></span>
+              <span data-i18n="gpu_prof">Профилирование GPU</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chkResetKeep" />
+              <span class="switch"></span>
+              <span data-i18n="reset_keep">FSR 2x · без повтора при сбросе</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="set-pane" data-set-pane="launcher" style="display:none;flex-direction:column;gap:14px;width:100%;max-width:1480px;margin:0 auto">
+        <div class="panel">
+          <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:14px" data-i18n="prefs_ui_title">Интерфейс и тема</h3>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:12.5px;font-weight:600;color:var(--muted)" data-i18n="prefs_lang">Язык</span>
+              <div class="pill-group">
+                <button class="pill" data-lang="ru">RU</button>
+                <button class="pill" data-lang="en">EN</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:12.5px;font-weight:600;color:var(--muted)" data-i18n="prefs_theme">Тема</span>
+              <div class="pill-group">
+                <button class="pill" data-theme-btn="vice">Vice</button>
+                <button class="pill" data-theme-btn="obsidian">Obsidian</button>
+                <button class="pill" data-theme-btn="leonida">Leonida</button>
+                <button class="pill" data-theme-btn="ocean">Ocean</button>
+              </div>
+            </div>
+          </div>
+          <p style="margin-top:12px;font-size:12px;color:var(--dim)" data-i18n="prefs_theme_hint">Выбранная тема автоматически синхронизируется с внутриигровым оверлеем F9/F10.</p>
+        </div>
+
+        <div class="panel">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div style="min-width:0">
+              <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:4px" data-i18n="pick_game_short">Папка игры</h3>
+              <p id="prefsGameDir" style="font-size:12px;color:var(--muted);font-family:Consolas,monospace">—</p>
+            </div>
+            <button class="btn" id="btnPickGamePrefs" data-i18n="pick_game">Указать папку игры</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-foot" id="settingsFoot">
         <div class="page-foot-left">
           <button class="btn" id="btnReload" data-i18n="reset">Сбросить правки</button>
           <button class="btn" id="btnRestore" data-i18n="restore">Вернуть прошлые</button>
@@ -779,63 +837,6 @@
         </div>
       </div>
     </section>
-
-    <!-- PREFERENCES -->
-    <section class="page" id="page-prefs">
-      <div class="page-head">
-        <div>
-          <h2 data-i18n="prefs_title">Параметры</h2>
-          <p data-i18n="prefs_note">Язык, тема оформления и дополнительные опции запуска.</p>
-        </div>
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:1480px;margin:0 auto">
-        <div class="panel">
-          <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:14px" data-i18n="prefs_ui_title">Интерфейс и тема</h3>
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px">
-            <div style="display:flex;align-items:center;gap:12px">
-              <span style="font-size:12.5px;font-weight:600;color:var(--muted)" data-i18n="prefs_lang">Язык</span>
-              <div class="pill-group">
-                <button class="pill" data-lang="ru">RU</button>
-                <button class="pill" data-lang="en">EN</button>
-              </div>
-            </div>
-            <div style="display:flex;align-items:center;gap:12px">
-              <span style="font-size:12.5px;font-weight:600;color:var(--muted)" data-i18n="prefs_theme">Тема</span>
-              <div class="pill-group">
-                <button class="pill" data-theme-btn="vice">Vice</button>
-                <button class="pill" data-theme-btn="obsidian">Obsidian</button>
-                <button class="pill" data-theme-btn="leonida">Leonida</button>
-                <button class="pill" data-theme-btn="ocean">Ocean</button>
-              </div>
-            </div>
-          </div>
-          <p style="margin-top:12px;font-size:12px;color:var(--dim)" data-i18n="prefs_theme_hint">Выбранная тема автоматически синхронизируется с внутриигровым оверлеем F9/F10.</p>
-        </div>
-
-        <div class="panel">
-          <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:14px" data-i18n="prefs_launch_title">Параметры запуска</h3>
-          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px">
-            <div class="advisor-row">
-              <span data-i18n="advisor">Советник</span>
-              <select class="select" id="advisorSel"></select>
-            </div>
-            <div class="toggles">
-              <label class="toggle">
-                <input type="checkbox" id="chkGpuProfile" />
-                <span class="switch"></span>
-                <span data-i18n="gpu_prof">Профилирование GPU</span>
-              </label>
-              <label class="toggle">
-                <input type="checkbox" id="chkResetKeep" />
-                <span class="switch"></span>
-                <span data-i18n="reset_keep">FSR 2x · без повтора при сбросе</span>
-              </label>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
 </div>
 
@@ -873,12 +874,12 @@ window.__vice8_reply = (id, ok, payload) => {
 
 const I18N = {
   ru: {
-    nav: "НАВИГАЦИЯ", home: "Главная", settings: "Настройки", mods: "Моды", diag: "Диагностика", saves: "Сохранения", telemetry: "Телеметрия", prefs: "Параметры",
+    nav: "НАВИГАЦИЯ", home: "Главная", settings: "Параметры", mods: "Моды", diag: "Диагностика", saves: "Сохранения", telemetry: "Телеметрия",
     check_upd: "Обновить с GitHub", play: "ИГРАТЬ", warm: "Прогреть кэш", clean_vram: "Очистить VRAM",
-    settings_title: "Графика и производительность",
-    settings_note: "Перед сохранением автоматически создаётся резервная копия.",
-    prefs_title: "Параметры", prefs_note: "Язык, тема оформления и дополнительные опции запуска.",
-    prefs_ui_title: "Интерфейс и тема", prefs_launch_title: "Параметры запуска",
+    settings_title: "Параметры",
+    settings_note: "Перед сохранением параметров игры автоматически создаётся резервная копия.",
+    tab_graphics: "Графика", tab_system: "Система", tab_launcher: "Лаунчер",
+    prefs_ui_title: "Интерфейс и тема",
     prefs_lang: "Язык", prefs_theme: "Тема",
     prefs_theme_hint: "Выбранная тема автоматически синхронизируется с внутриигровым оверлеем F9/F10.",
     advisor: "Советник", gpu_prof: "Профилирование GPU", reset_keep: "FSR 2x · без повтора при сбросе",
@@ -910,12 +911,12 @@ const I18N = {
     save_imported_ok: "Сохранение импортировано:", save_bak_deleted: "Бэкап удалён.",
   },
   en: {
-    nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry", prefs: "Preferences",
+    nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry",
     check_upd: "Check updates", play: "PLAY", warm: "Pre-warm cache", clean_vram: "Free VRAM",
-    settings_title: "Graphics & Performance",
-    settings_note: "A backup is created automatically before saving.",
-    prefs_title: "Preferences", prefs_note: "Language, visual theme and extra launch options.",
-    prefs_ui_title: "Interface & Theme", prefs_launch_title: "Launch Options",
+    settings_title: "Settings",
+    settings_note: "A backup is created automatically before saving game settings.",
+    tab_graphics: "Graphics", tab_system: "System", tab_launcher: "Launcher",
+    prefs_ui_title: "Interface & Theme",
     prefs_lang: "Language", prefs_theme: "Theme",
     prefs_theme_hint: "The selected theme syncs automatically to the in-game F9/F10 overlay.",
     advisor: "Advisor", gpu_prof: "GPU profiling", reset_keep: "FSR 2x · no repeat on reset",
@@ -949,22 +950,22 @@ const I18N = {
 };
 
 const FIELD_DEFS = [
-  ["resolution", "Разрешение", "Resolution", ["1280x720","1280x800","1664x936","1680x1050","1920x1080","2560x1080","2560x1440","3440x1440","3840x1600","3840x2160","3840x2400","5120x1440"]],
-  ["frame_rate", "Лимит FPS", "FPS Limit", ["30","40","60","default"]],
-  ["frame_generation", "Генерация кадров", "Frame Generation", ["off","2x"]],
-  ["upscaler_mode", "Качество FSR", "FSR Quality", ["native","quality","balanced","performance"]],
-  ["upscaler_sharpening", "Резкость", "Sharpening", ["off","0.2","0.4","0.5","0.6","0.8"]],
-  ["texture_detail", "Детализация текстур", "Texture Detail", ["1 level down","2 levels down"]],
-  ["motion_blur", "Размытие движения", "Motion Blur", ["off","on"]],
-  ["stream_budget", "Стриминг, МиБ", "Streaming, MiB", ["2000","2200"]],
-  ["anisotropy", "Анизотропная фильтрация", "Anisotropy", ["4","8","16"]],
-  ["rt_fast_trace", "Трассировка лучей", "Ray Tracing", ["tlasonly","all","default"]],
-  ["list_priority", "Приоритет трансляторов", "Translator Priority", ["demand","above","normal"]],
-  ["thin_boost", "Ускорение ожидания", "Wait Boost", ["above","highest"]],
-  ["dstorage_yield_ms", "DirectStorage, мс", "DirectStorage, ms", ["0","4","8"]],
-  ["alias_tiled", "Тайловый пул памяти", "Tiled Alias Pool", ["on","off"]],
-  ["even_pacing", "Ровный вывод кадров", "Even Frame Pacing", ["on","off"]],
-  ["perf_overlay", "Оверлей F9", "F9 Overlay", ["off","mini","large"]],
+  ["resolution", "Разрешение", "Resolution", ["1280x720","1280x800","1664x936","1680x1050","1920x1080","2560x1080","2560x1440","3440x1440","3840x1600","3840x2160","3840x2400","5120x1440"], "graphics"],
+  ["frame_rate", "Лимит FPS", "FPS Limit", ["30","40","60","default"], "graphics"],
+  ["frame_generation", "Генерация кадров", "Frame Generation", ["off","2x"], "graphics"],
+  ["upscaler_mode", "Качество FSR", "FSR Quality", ["native","quality","balanced","performance"], "graphics"],
+  ["upscaler_sharpening", "Резкость", "Sharpening", ["off","0.2","0.4","0.5","0.6","0.8"], "graphics"],
+  ["texture_detail", "Детализация текстур", "Texture Detail", ["1 level down","2 levels down"], "graphics"],
+  ["motion_blur", "Размытие движения", "Motion Blur", ["off","on"], "graphics"],
+  ["anisotropy", "Анизотропная фильтрация", "Anisotropy", ["4","8","16"], "graphics"],
+  ["rt_fast_trace", "Трассировка лучей", "Ray Tracing", ["tlasonly","all","default"], "graphics"],
+  ["perf_overlay", "Оверлей F9", "F9 Overlay", ["off","mini","large"], "graphics"],
+  ["stream_budget", "Стриминг, МиБ", "Streaming, MiB", ["2000","2200"], "system"],
+  ["list_priority", "Приоритет трансляторов", "Translator Priority", ["demand","above","normal"], "system"],
+  ["thin_boost", "Ускорение ожидания", "Wait Boost", ["above","highest"], "system"],
+  ["dstorage_yield_ms", "DirectStorage, мс", "DirectStorage, ms", ["0","4","8"], "system"],
+  ["alias_tiled", "Тайловый пул памяти", "Tiled Alias Pool", ["on","off"], "system"],
+  ["even_pacing", "Ровный вывод кадров", "Even Frame Pacing", ["on","off"], "system"],
 ];
 const VAL_MAP = {
   ru: {"off":"Выкл.","on":"Вкл.","default":"По умолчанию","native":"Нативное","quality":"Качество","balanced":"Баланс","performance":"Производительность","1 level down":"На уровень ниже","2 levels down":"На два уровня ниже","tlasonly":"Только TLAS","all":"Все структуры","demand":"По запросу","above":"Выше обычного","normal":"Обычный","highest":"Максимальный","mini":"Компактный","large":"Полный"},
@@ -1009,22 +1010,34 @@ function applyTheme(theme, save = false) {
 }
 
 function renderFields() {
-  const grid = document.getElementById("fieldsGrid");
   const vm = VAL_MAP[state.lang];
-  grid.innerHTML = FIELD_DEFS.map(([key, ru, en, opts]) => {
+  const makeHtml = cat => FIELD_DEFS.filter(d => d[4] === cat).map(([key, ru, en, opts]) => {
     const cur = state.settings[key] ?? "";
     const allOpts = opts.includes(cur) ? opts : [...opts, cur];
     const label = state.lang === "en" ? en : ru;
     const options = allOpts.map(v => `<option value="${v}" ${v === cur ? "selected" : ""}>${vm[v] || v || "—"}</option>`).join("");
     return `<div class="field"><label>${label}</label><select data-key="${key}">${options}</select></div>`;
   }).join("");
+  document.getElementById("fieldsGraphics").innerHTML = makeHtml("graphics");
+  document.getElementById("fieldsSystem").innerHTML = makeHtml("system");
 }
 
 function collectSettings() {
   const out = {};
-  document.querySelectorAll("#fieldsGrid select[data-key]").forEach(s => { if (s.value && s.value !== state.settings[s.dataset.key]) out[s.dataset.key] = s.value; });
+  document.querySelectorAll("#page-settings select[data-key]").forEach(s => { if (s.value && s.value !== state.settings[s.dataset.key]) out[s.dataset.key] = s.value; });
   return out;
 }
+
+document.querySelectorAll("[data-set-tab]").forEach(btn => {
+  btn.onclick = () => {
+    const tab = btn.dataset.setTab;
+    document.querySelectorAll("[data-set-tab]").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".set-pane").forEach(p => {
+      p.style.display = p.dataset.setPane === tab ? (tab === "launcher" ? "flex" : "block") : "none";
+    });
+    document.getElementById("settingsFoot").style.display = tab === "launcher" ? "none" : "flex";
+  };
+});
 
 function updateHeroSummary() {
   const s = state.settings;
@@ -1546,9 +1559,11 @@ async function prepare(cmd, data={}) {
     setTimeout(refreshVram,1200);
   }
 }
-function updateGameDirUi(gameOk) {
+function updateGameDirUi(gameOk, gameDir) {
   const heroBtn = document.getElementById("btnPickGameHero");
   if (heroBtn) heroBtn.style.display = gameOk ? "none" : "inline-flex";
+  const lbl = document.getElementById("prefsGameDir");
+  if (lbl) lbl.textContent = gameDir || "—";
 }
 async function pickGameDir() {
   try {
@@ -1556,7 +1571,7 @@ async function pickGameDir() {
     if (res && res.ok) {
       state.settings = (res.state && res.state.settings) || state.settings;
       state.game_ok = !!(res.state && res.state.game_ok);
-      updateGameDirUi(state.game_ok);
+      updateGameDirUi(state.game_ok, res.game_dir);
       if (document.getElementById("page-diag").classList.contains("active")) loadDiag();
       toast(`${I18N[state.lang].game_dir_saved} ${res.game_dir}`);
     }
@@ -1564,6 +1579,7 @@ async function pickGameDir() {
 }
 document.getElementById("btnPickGameHero").onclick = pickGameDir;
 document.getElementById("btnPickGameDiag").onclick = pickGameDir;
+document.getElementById("btnPickGamePrefs").onclick = pickGameDir;
 
 document.getElementById("btnRepair").onclick=()=>prepare("repair_runtime");
 document.getElementById("btnPlay").onclick=()=>prepare("launch_game",{
@@ -1626,7 +1642,7 @@ document.getElementById("updOpen").onclick = () => {
     const st = await call("get_state");
     state.settings = st.settings || {};
     state.game_ok = !!st.game_ok;
-    updateGameDirUi(state.game_ok);
+    updateGameDirUi(state.game_ok, st.game_dir);
     document.getElementById("verText").textContent = `v${st.version}`;
     document.getElementById("btnRestore").disabled = !st.has_backup;
     applyTheme(st.theme || "vice");
