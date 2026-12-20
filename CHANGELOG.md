@@ -3,6 +3,10 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.8] - 2026-12-20
+
+- Remove the `NAVIGATION` section label from the sidebar for a cleaner look.
+
 ## [1.2.7] - 2026-12-20
 
 - Fix clipped hint text inside the **Parameters → Launcher** cards (`flex: 0 0 auto` sizing) and preserve flex layout across all parameter sub-tabs.
