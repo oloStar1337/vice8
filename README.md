@@ -2,8 +2,6 @@
 
 High-performance Windows D3D12 compatibility layer and **native Rust WebView2 launcher** tuned for **8 GB RDNA 2 GPUs** (with Zen 4 Fat LTO optimization).
 
-![VICE8 Launcher](docs/launcher-preview.png)
-
 > **Disclaimer:** This repository contains **NO game files**, **NO copyrighted assets**, **NO saves**, and **NO proprietary third-party DLLs**. Users must supply their own legally obtained files.
 
 ## Highlights (v1.1.0)
