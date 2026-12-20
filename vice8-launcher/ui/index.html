@@ -567,7 +567,7 @@
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.6</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.7</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -651,7 +651,7 @@
       </div>
 
       <div class="set-pane" data-set-pane="launcher" style="display:none;flex-direction:column;gap:14px;width:100%;max-width:1480px;margin:0 auto">
-        <div class="panel">
+        <div class="panel" style="flex:0 0 auto;min-height:auto">
           <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:14px" data-i18n="prefs_ui_title">Интерфейс и тема</h3>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px">
             <div style="display:flex;align-items:center;gap:12px">
@@ -671,10 +671,10 @@
               </div>
             </div>
           </div>
-          <p style="margin-top:12px;font-size:12px;color:var(--dim)" data-i18n="prefs_theme_hint">Выбранная тема автоматически синхронизируется с внутриигровым оверлеем F9/F10.</p>
+          <p style="margin-top:14px;font-size:12px;line-height:1.4;color:var(--dim)" data-i18n="prefs_theme_hint">Выбранная тема автоматически синхронизируется с внутриигровым оверлеем F9/F10.</p>
         </div>
 
-        <div class="panel">
+        <div class="panel" style="flex:0 0 auto;min-height:auto">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
             <div style="min-width:0">
               <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:4px" data-i18n="pick_game_short">Папка игры</h3>
@@ -1033,7 +1033,7 @@ document.querySelectorAll("[data-set-tab]").forEach(btn => {
     const tab = btn.dataset.setTab;
     document.querySelectorAll("[data-set-tab]").forEach(b => b.classList.toggle("active", b === btn));
     document.querySelectorAll(".set-pane").forEach(p => {
-      p.style.display = p.dataset.setPane === tab ? (tab === "launcher" ? "flex" : "block") : "none";
+      p.style.display = p.dataset.setPane === tab ? "flex" : "none";
     });
     document.getElementById("settingsFoot").style.display = tab === "launcher" ? "none" : "flex";
   };

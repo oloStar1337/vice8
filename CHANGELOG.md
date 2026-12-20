@@ -3,6 +3,10 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.7] - 2026-12-20
+
+- Fix clipped hint text inside the **Parameters → Launcher** cards (`flex: 0 0 auto` sizing) and preserve flex layout across all parameter sub-tabs.
+
 ## [1.2.6] - 2026-12-20
 
 - Merge Settings and Preferences into a single **Parameters** (`Settings`) tab organized into three categories: **Graphics**, **System** (engine tuning, Advisor, GPU profiling, FSR 2x reset-keep), and **Launcher** (language, themes, game folder picker).
