@@ -426,6 +426,7 @@ fn save_settings(p: &Paths, data: &Value) -> Result<Value, String> {
     let opt_orig = fs::read_to_string(&p.opt_ini).map_err(|e| format!("read opt: {e}"))?;
     let game_orig = fs::read_to_string(&p.game_ini).map_err(|e| format!("read settings: {e}"))?;
     let game_keys = [
+        "resolution",
         "frame_generation",
         "upscaler_mode",
         "upscaler_sharpening",
