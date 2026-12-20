@@ -1,0 +1,49 @@
+[package]
+name = "vice8"
+description = "Command-line front end: inspect, census, convert, run."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+vice8-core.workspace = true
+vice8-pe.workspace = true
+vice8-loader.workspace = true
+vice8-hle.workspace = true
+vice8-shader = { workspace = true, features = ["host"] }
+vice8-game.workspace = true
+# Only for the diagnostics build's counting allocator (`main.rs` `HEAP`).
+vice8-gpu.workspace = true
+mimalloc.workspace = true
+anyhow.workspace = true
+blake3.workspace = true
+memchr.workspace = true
+clap.workspace = true
+walkdir.workspace = true
+vice8-tracy.workspace = true
+vice8-ultrawide.workspace = true
+tracing.workspace = true
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_LibraryLoader"] }
+
+[features]
+# Debug-level logs and the debugging switches (frame capture, stack dumps,
+# the host debug layer, scripted keys). Off in a plain release build.
+diagnostics = [
+    "vice8-core/diagnostics",
+    "vice8-gpu/diagnostics",
+    "vice8-hle/diagnostics",
+    "vice8-loader/diagnostics",
+    "vice8-shader/diagnostics",
+]
+# A Tracy profiler client (`vice8-tracy`): zones, frame marks, plots and
+# thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
+# release and diag builds.
+tracy = ["vice8-tracy/tracy"]
+# NVIDIA's Aftermath on Windows (`vice8-gpu` `aftermath.rs`, `VICE8_AFTERMATH`): built only
+# when asked for (`--features aftermath`).
+aftermath = ["vice8-hle/aftermath"]
+
+[lints]
+workspace = true
