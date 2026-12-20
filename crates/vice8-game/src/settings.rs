@@ -73,7 +73,7 @@ impl Target {
     /// The text of what the layer does with one of its own options left
     /// at default; `None` for a field of the title's, whose default is the
     /// title's value.
-    pub const fn layer_default(self) -> Option<&'static str> {
+    pub fn layer_default(self) -> Option<&'static str> {
         match self {
             Target::Field { .. } | Target::OutputSize { .. } => None,
             Target::Upscaler => Some("DLSS where the card has it, else FSR"),
@@ -86,7 +86,7 @@ impl Target {
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
             Target::TextureDetail => Some("full"),
-            Target::Language => Some("English"),
+            Target::Language => Some(vice8_core::i18n::language_name(vice8_core::i18n::language()).unwrap_or("English")),
             Target::FirstPerson => Some("off"),
             Target::ScreenEffect(_) => Some("on"),
         }

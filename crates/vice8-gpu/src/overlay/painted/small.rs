@@ -49,9 +49,9 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     }
     group(&mut parts, "RAM", format!("{:.1} GB", s.ram), t.text);
     const GROUPS: [&str; 8] = ["FG", "FG~", "1%", "0.1%", "MAX", "GPU", "VRAM", "RAM"];
-    let size = 11.0;
-    let pad_l = 13.0;
-    let pad_r = 10.0;
+    let size = 13.0;
+    let pad_l = 15.0;
+    let pad_r = 12.0;
     let gaps: Vec<f32> = parts
         .iter()
         .enumerate()
@@ -66,11 +66,11 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
         })
         .collect();
     // Drawn on a wide picture first, then cut to what it took: the same room at both ends.
-    let h = (26.0 * k).ceil() as u32;
-    let mut c = Canvas::new((1150.0 * k).ceil() as u32, h);
+    let h = (30.0 * k).ceil() as u32;
+    let mut c = Canvas::new((1350.0 * k).ceil() as u32, h);
     c.k = k;
     c.face = super::canvas::Face::Ui;
-    let y_top = (13.0 - size * 0.66) * k;
+    let y_top = (15.0 - size * 0.66) * k;
     let mut x = pad_l;
     // Bold VI badge + subtle divider.
     x += c.text(x * k, y_top, size * k, 800, t.accent, 1.0, Align::Left, "VI") / k;

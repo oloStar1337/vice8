@@ -1424,6 +1424,31 @@ impl Canvas {
         });
     }
 
+    fn round_rect(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, r: f32, rgb: Rgb, a: f32, solid: bool) {
+        let hw = (x1 - x0) * 0.5;
+        let hh = (y1 - y0) * 0.5;
+        let (cx, cy) = (x0 + hw, y0 + hh);
+        let rad = r.min(hw).min(hh).max(0.0);
+        self.shape((x0, y0, x1, y1), rgb, a, solid, |px, py| {
+            let qx = (px - cx).abs() - (hw - rad);
+            let qy = (py - cy).abs() - (hh - rad);
+            (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - rad
+        });
+    }
+
+    fn round_rect_border(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, r: f32, thickness: f32, rgb: Rgb, a: f32) {
+        let hw = (x1 - x0) * 0.5;
+        let hh = (y1 - y0) * 0.5;
+        let (cx, cy) = (x0 + hw, y0 + hh);
+        let rad = r.min(hw).min(hh).max(0.0);
+        self.shape((x0, y0, x1, y1), rgb, a, false, |px, py| {
+            let qx = (px - cx).abs() - (hw - rad);
+            let qy = (py - cy).abs() - (hh - rad);
+            let sd = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - rad;
+            sd.abs() - thickness * 0.5
+        });
+    }
+
     fn disc(&mut self, cx: f32, cy: f32, r: f32, rgb: Rgb) {
         self.shape((cx - r, cy - r, cx + r, cy + r), rgb, 1.0, true, |px, py| ((px - cx).powi(2) + (py - cy).powi(2)).sqrt() - r);
     }
@@ -1525,35 +1550,57 @@ fn draw_control(
 ) {
     let th = vice8_look_theme();
     let ink = if picked { th.sel_ink } else if dim { th.dim } else { WHITE };
-    let chevron_h = geo.s(17.0);
+    let chevron_h = geo.s(13.0);
     match control {
         Control::Switch(on) => {
-            // The word, then the switch at the right.
-            let (x, wd, ht) = (geo.x(875.0), geo.s(61.0), geo.s(28.0));
+            let (x, wd, ht) = (geo.x(arrow_right - 56.0), geo.s(56.0), geo.s(28.0));
             let track = if on { th.accent } else if picked { th.switch_off_pick } else { th.switch_off };
             c.capsule(x, mid - ht / 2.0, wd, ht, track);
-            let r = ht / 2.0 - geo.s(3.0);
+            let r = ht / 2.0 - geo.s(3.5);
             let cx = if on { x + wd - ht / 2.0 } else { x + ht / 2.0 };
-            c.disc(cx, mid, r, IVORY);
-            c.text_right(geo.x(855.0), mid, if on { yes_no.0 } else { yes_no.1 }, font, ink);
+            c.disc(cx, mid, r, WHITE);
+            c.text_right(x - geo.s(14.0), mid, if on { yes_no.0 } else { yes_no.1 }, font, if on { ink } else { th.dim });
         }
         Control::Choice => {
-            // As Darner's: the value, its place in the list ("1 / 4"), then both arrows at the right.
-            let left = geo.x(arrow_right - 36.0);
-            let right = geo.x(arrow_right);
-            let at = values.iter().position(|v| v == value);
-            let mut end = geo.x(855.0);
-            if let (Some(i), true) = (at, values.len() > 1) {
-                let count = format!("{}  /  {}", i + 1, values.len());
-                c.text_right(end, mid, &count, font, ink);
-                end -= c.width(&count, font) + geo.s(26.0);
+            // VICE8 rounded control pill with chevrons, centered value, and step dots.
+            let pill_w = 248.0;
+            let pill_h = 38.0;
+            let px1 = geo.x(arrow_right);
+            let px0 = px1 - geo.s(pill_w);
+            let py0 = mid - geo.s(pill_h * 0.5);
+            let py1 = mid + geo.s(pill_h * 0.5);
+            let pill_bg = if picked { (0x1B, 0x20, 0x30) } else { (0x13, 0x17, 0x24) };
+            c.round_rect(px0, py0, px1, py1, geo.s(8.0), pill_bg, if picked { 0.96 } else { 0.80 }, true);
+            c.round_rect_border(px0, py0, px1, py1, geo.s(8.0), geo.s(1.0).max(1.0), if picked { th.accent } else { WHITE }, if picked { 0.55 } else { 0.12 });
+
+            let has_multi = values.len() > 1;
+            let left_x = px0 + geo.s(18.0);
+            let right_x = px1 - geo.s(18.0);
+            if has_multi {
+                c.chevron(left_x, mid, chevron_h, false, if picked { th.accent } else { th.dim });
+                c.chevron(right_x, mid, chevron_h, true, if picked { th.accent } else { th.dim });
             }
-            let room = (end - label_end - geo.s(40.0)).max(geo.s(200.0));
-            let shown = c.fitted(value, font, room);
-            c.text_right(end, mid, &shown, font, ink);
-            if values.len() > 1 {
-                c.chevron(left, mid, chevron_h, false, ink);
-                c.chevron(right, mid, chevron_h, true, ink);
+
+            let val_room = (geo.s(pill_w) - geo.s(64.0)).max(geo.s(80.0));
+            let val_y = if has_multi && values.len() <= 8 { mid - geo.s(3.0) } else { mid };
+            let shown = c.fitted(value, font, val_room);
+            let sw = c.width(&shown, font);
+            let _ = label_end;
+            c.text((px0 + px1 - sw) * 0.5, val_y, &shown, font, ink);
+
+            // Step dots along the bottom edge of the pill.
+            if let (Some(at), true) = (values.iter().position(|v| v == value), has_multi && values.len() <= 8) {
+                let n = values.len();
+                let dot_w = geo.s(14.0);
+                let dot_gap = geo.s(5.0);
+                let total_w = n as f32 * dot_w + (n - 1) as f32 * dot_gap;
+                let mut dx = (px0 + px1 - total_w) * 0.5;
+                let dy = py1 - geo.s(5.5);
+                for idx in 0..n {
+                    let active = idx == at;
+                    c.round_rect(dx, dy, dx + dot_w, dy + geo.s(2.5), geo.s(1.2), if active { th.accent } else { WHITE }, if active { 0.98 } else { 0.22 }, true);
+                    dx += dot_w + dot_gap;
+                }
             }
         }
     }
@@ -1609,131 +1656,129 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let k = (w as f32 / 1920.0).min(h as f32 / 1080.0);
     let geo = Geo { k, ox: (w as f32 - 1920.0 * k) / 2.0, oy: (h as f32 - 1080.0 * k) / 2.0, text: v.text };
     let th = vice8_look_theme();
-    // The background: the VICE8 dark theme gradient, see-through.
+    // Centered floating VICE8 glass window (transparent game outside!).
+    let (wx0, wy0, wx1, wy1): (f32, f32, f32, f32) = (150.0, 86.0, 1770.0, 994.0);
+    let win_r = geo.s(18.0);
+    let win_alpha = (1.0 - f32::from(v.see) / 100.0).clamp(0.45, 0.96);
     {
-        let alpha = (255.0 * (1.0 - f32::from(v.see) / 100.0)).round() as u8;
-        let (fw, fh) = ((w.max(2) - 1) as f32, (h.max(2) - 1) as f32);
+        let (x0, y0, x1, y1) = (geo.x(wx0), geo.y(wy0), geo.x(wx1), geo.y(wy1));
+        let hw = (x1 - x0) * 0.5;
+        let hh = (y1 - y0) * 0.5;
+        let (cx, cy) = (x0 + hw, y0 + hh);
+        let rad = win_r.min(hw).min(hh);
         let px = c.px();
-        for y in 0..h as usize {
-            let t = y as f32 / fh;
-            let (l, r) = (mix_rgb(th.bg_tl, th.bg_bl, t), mix_rgb(th.bg_tr, th.bg_br, t));
-            for x in 0..w as usize {
-                let col = mix_rgb(l, r, x as f32 / fw);
-                let i = (y * w as usize + x) * 4;
-                px[i..i + 4].copy_from_slice(&[col.2, col.1, col.0, alpha]);
+        let (iw, ih) = (w as i32, h as i32);
+        for y in (y0.floor() as i32 - 1).max(0)..(y1.ceil() as i32 + 1).min(ih) {
+            let fy = y as f32 + 0.5;
+            let ty = ((fy - y0) / (y1 - y0).max(1.0)).clamp(0.0, 1.0);
+            let (l, r) = (mix_rgb(th.bg_tl, th.bg_bl, ty), mix_rgb(th.bg_tr, th.bg_br, ty));
+            for x in (x0.floor() as i32 - 1).max(0)..(x1.ceil() as i32 + 1).min(iw) {
+                let fx = x as f32 + 0.5;
+                let qx = (fx - cx).abs() - (hw - rad);
+                let qy = (fy - cy).abs() - (hh - rad);
+                let sd = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0) - rad;
+                let cov = (0.5 - sd).clamp(0.0, 1.0);
+                if cov <= 0.0 {
+                    continue;
+                }
+                let tx = ((fx - x0) / (x1 - x0).max(1.0)).clamp(0.0, 1.0);
+                let mut col = mix_rgb(l, r, tx);
+                let mut a = win_alpha;
+                // Subtle 1px glass border.
+                if sd > -geo.s(1.2).max(1.0) {
+                    col = mix_rgb(col, WHITE, 0.16);
+                    a = (a + 0.14 * (1.0 - a)).min(1.0);
+                }
+                // Thin top VICE8 gradient accent line.
+                if fy >= y0 && fy < y0 + geo.s(3.0).max(2.0) {
+                    col = mix_rgb(th.accent, th.accent2, tx);
+                    a = 0.96;
+                }
+                let out_a = (a * cov * 255.0).round().clamp(0.0, 255.0) as u8;
+                let i = (y as usize * w as usize + x as usize) * 4;
+                px[i..i + 4].copy_from_slice(&[col.2, col.1, col.0, out_a]);
             }
         }
     }
-    let line_t = geo.s(1.5).max(1.0);
-    let tab_font = (TITLE_FACE, geo.px(27.0), 400);
-    let heading_font = (HEAD_FACE, geo.px(35.0), 400);
-    let label_font = (BODY_FACE, geo.px(24.0), 400);
-    let help_font = (BODY_FACE, geo.px(25.0), 400);
-    let help_strong = (BODY_FACE, geo.px(25.0), 600);
 
-    // The VICE8 brand header: VI (accent) + VICE8 (white) + thin gradient underline.
-    let title_font = (TITLE_FACE, geo.px(40.0), 700);
-    c.text(geo.x(33.0), geo.y(42.0), "VI", title_font, th.accent);
-    let vi_w = c.width("VI", title_font);
-    c.text(geo.x(33.0) + vi_w + geo.s(10.0), geo.y(42.0), &v.title, (TITLE_FACE, geo.px(37.0), 400), WHITE);
-    let head_end = geo.x(33.0) + vi_w + geo.s(10.0) + c.width(&v.title, (TITLE_FACE, geo.px(37.0), 400));
-    c.gradient(geo.x(33.0), geo.y(63.0), head_end.max(geo.x(220.0)), geo.y(63.0) + geo.s(2.5).max(2.0), th.accent, th.accent2);
-    // As Darner's tab bar: a narrow strip over the list's width, each tab a light see-through
-    // block as wide as its name, slanted at both sides, the tab shown white with dark letters.
-    // What does not fit is hidden, faded out where it begins; the strip slides so the tab shown
-    // is in sight. The keys that turn the tabs at both ends.
-    let (ty0, ty1) = (geo.y(77.0), geo.y(112.0));
-    let tmid = (ty0 + ty1) / 2.0;
+    let line_t = geo.s(1.2).max(1.0);
+    let tab_font = (TITLE_FACE, geo.px(24.5), 600);
+    let heading_font = (HEAD_FACE, geo.px(29.0), 600);
+    let label_font = (BODY_FACE, geo.px(22.5), 400);
+    let help_font = (BODY_FACE, geo.px(21.0), 400);
+    let help_strong = (BODY_FACE, geo.px(21.0), 600);
+
+    // Top bar inside floating window: [VI] badge + rounded pill tabs + Close [ESC].
+    let bar_mid = geo.y(wy0 + 46.0);
+    let badge_s = geo.s(36.0);
+    let bx0 = geo.x(wx0 + 28.0);
+    c.round_rect(bx0, bar_mid - badge_s * 0.5, bx0 + badge_s, bar_mid + badge_s * 0.5, geo.s(8.0), th.accent, 0.98, true);
+    let vi_font = (TITLE_FACE, geo.px(22.0), 800);
+    let vi_w = c.width("VI", vi_font);
+    c.text(bx0 + (badge_s - vi_w) * 0.5, bar_mid, "VI", vi_font, (0x0A, 0x0C, 0x14));
+
     let (key_l, key_r) = if v.pad { ("LB", "RB") } else { ("Q", "E") };
-    let (room0, room1) = (geo.x(76.0), geo.x(985.0));
-    let (pad_x, gap, slant, fade) = (geo.s(15.0), geo.s(6.0), geo.s(6.0), geo.s(56.0));
+    let close_x1 = geo.x(wx1 - 28.0);
+    let close_font = (BODY_FACE, geo.px(17.0), 600);
+    let close_lbl = if v.pad { "B" } else { "ESC" };
+    let close_kw = c.width(close_lbl, close_font) + geo.s(16.0);
+    c.round_rect(close_x1 - close_kw, bar_mid - geo.s(14.0), close_x1, bar_mid + geo.s(14.0), geo.s(6.0), WHITE, 0.12, true);
+    c.text(close_x1 - close_kw + geo.s(8.0), bar_mid, close_lbl, close_font, WHITE);
+
+    // Horizontal rounded pill tabs.
+    let (ty0, ty1) = (bar_mid - geo.s(18.0), bar_mid + geo.s(18.0));
+    let (room0, room1) = (bx0 + badge_s + geo.s(46.0), close_x1 - close_kw - geo.s(54.0));
+    let (pad_x, gap) = (geo.s(16.0), geo.s(6.0));
     let widths: Vec<f32> = v.tabs.iter().map(|n| c.width(n, tab_font) + 2.0 * pad_x).collect();
     let mut starts = Vec::with_capacity(widths.len());
-    let mut x = 0.0;
+    let mut tx = 0.0;
     for wd in &widths {
-        starts.push(x);
-        x += wd + gap;
+        starts.push(tx);
+        tx += wd + gap;
     }
-    let row_len = x - gap;
-    let room = room1 - room0;
-    let shown_end = starts[v.tab] + widths[v.tab] + if v.tab + 1 < widths.len() { fade } else { 0.0 };
+    let row_len = (tx - gap).max(0.0);
+    let room = (room1 - room0).max(1.0);
+    let shown_end = starts[v.tab] + widths[v.tab] + if v.tab + 1 < widths.len() { geo.s(40.0) } else { 0.0 };
     let shift = (shown_end - room).max(0.0).min((row_len - room).max(0.0));
-    // The strip's ground before the tabs: what hidden parts and the fade go back to.
-    let (sx0, sx1) = (0u32, ((room1 + slant * 2.0 + geo.s(400.0)) as u32).min(w));
-    let (sy0, sy1) = ((ty0.floor() as u32).saturating_sub(1), (ty1.ceil() as u32 + 1).min(h));
-    let ground: Vec<[u8; 4]> = {
-        let bits = c.px();
-        (sy0..sy1)
-            .flat_map(|y| (sx0..sx1).map(move |x| (x, y)))
-            .map(|(x, y)| {
-                let i = ((y * w + x) * 4) as usize;
-                [bits[i], bits[i + 1], bits[i + 2], bits[i + 3]]
-            })
-            .collect()
-    };
     for (i, name) in v.tabs.iter().enumerate() {
         let x0 = room0 + starts[i] - shift;
         let x1 = x0 + widths[i];
-        if x1 <= room0 - slant || x0 >= room1 + slant {
+        if x1 <= room0 || x0 >= room1 {
             continue;
         }
         let active = i == v.tab;
-        let (hh, s) = (ty1 - ty0, slant);
-        // Both sides lean as "/": the bottom further left than the top.
-        c.shape((x0 - s, ty0, x1 + s, ty1), if active { th.accent } else { WHITE }, if active { 0.95 } else { 0.12 }, !active, |px, py| {
-            let off = s * ((py - ty0) / hh - 0.5);
-            (x0 - off - px).max(px - (x1 - off)).max(ty0 - py).max(py - ty1)
-        });
-        let tw = c.width(name, tab_font);
-        c.text(x0 + (widths[i] - tw) / 2.0, tmid, name, tab_font, WHITE);
-    }
-    // Past the ends: the ground again; just inside an end with more hidden past it, a fade to it.
-    let (hidden_l, hidden_r) = (shift > 0.5, row_len - shift > room + 0.5);
-    {
-        let out = c.px();
-        for y in sy0..sy1 {
-            for x in sx0..sx1 {
-                let fx = x as f32 + 0.5;
-                let back = if fx < room0 || fx > room1 {
-                    1.0
-                } else if hidden_r && fx > room1 - fade {
-                    (fx - (room1 - fade)) / fade
-                } else if hidden_l && fx < room0 + fade {
-                    ((room0 + fade) - fx) / fade
-                } else {
-                    0.0
-                };
-                if back > 0.0 {
-                    let g = ground[((y - sy0) * (sx1 - sx0) + (x - sx0)) as usize];
-                    let (i, k) = (((y * w + x) * 4) as usize, back.min(1.0));
-                    for b in 0..3 {
-                        out[i + b] = (f32::from(out[i + b]) * (1.0 - k) + f32::from(g[b]) * k).round() as u8;
-                    }
-                    // GDI's letters leave the alpha at 0: the ground's is kept.
-                    out[i + 3] = g[3].max(out[i + 3]);
-                }
-            }
+        if active {
+            c.round_rect(x0, ty0, x1, ty1, geo.s(8.0), th.accent, 0.98, true);
+        } else {
+            c.round_rect(x0, ty0, x1, ty1, geo.s(8.0), WHITE, 0.11, true);
         }
+        let tw = c.width(name, tab_font);
+        c.text(x0 + (widths[i] - tw) * 0.5, bar_mid, name, tab_font, if active { (0x0A, 0x0C, 0x14) } else { WHITE });
     }
-    let right_key = (room0 + row_len.min(room) + geo.s(35.0)).min(room1 + geo.s(35.0));
-    for (kname, kx) in [(key_l, geo.x(48.0)), (key_r, right_key)] {
-        let kf = (HEAD_FACE, geo.px(19.0), 700);
+    // Q / E keycaps beside tab bar.
+    let kf = (HEAD_FACE, geo.px(16.0), 700);
+    for (kname, kx) in [(key_l, bx0 + badge_s + geo.s(24.0)), (key_r, room1 + geo.s(24.0))] {
         let kw = c.width(kname, kf);
-        let (bw, bh) = ((kw + geo.s(12.0)).max(geo.s(30.0)), geo.s(22.0));
-        c.rect(kx - bw / 2.0, tmid - bh / 2.0, kx + bw / 2.0, tmid + bh / 2.0, WHITE, 0.92, true);
-        c.text(kx - kw / 2.0, tmid, kname, kf, th.bg_bl);
+        let bw = (kw + geo.s(12.0)).max(geo.s(24.0));
+        c.round_rect(kx - bw * 0.5, bar_mid - geo.s(12.0), kx + bw * 0.5, bar_mid + geo.s(12.0), geo.s(5.0), WHITE, 0.14, true);
+        c.text(kx - kw * 0.5, bar_mid, kname, kf, WHITE);
     }
 
-    // The list: rows always 68 high (the list scrolls), a heading 68 high with 30 before it.
-    let (top, bottom): (f32, f32) = (171.0, 850.0);
+    // Divider under top bar.
+    c.rect(geo.x(wx0 + 28.0), geo.y(wy0 + 82.0), geo.x(wx1 - 28.0), geo.y(wy0 + 82.0) + line_t, WHITE, 0.10, false);
+
+    // Left column: compact settings list inside floating window.
+    let (top, bottom): (f32, f32) = (192.0, 902.0);
+    let row_h = 56.0;
     let mut ys: Vec<(f32, f32)> = Vec::with_capacity(v.lines.len());
     let mut y = top;
     for (i, l) in v.lines.iter().enumerate() {
         if matches!(l, Line::Heading(_)) && i > 0 {
-            y += 30.0;
+            y += 18.0;
         }
-        ys.push((y, y + 68.0));
-        y += 68.0;
+        let hh = if matches!(l, Line::Heading(_)) { 44.0 } else { row_h };
+        ys.push((y, y + hh));
+        y += hh;
     }
     let content_end = y;
     let mut scroll: f32 = 0.0;
@@ -1748,8 +1793,8 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         }
     }
     scroll = scroll.clamp(0.0, (content_end - bottom).max(0.0));
-    let (lx0, lx1): (f32, f32) = (33.0, 970.0);
-    let arrow_right = 925.0;
+    let (lx0, lx1): (f32, f32) = (182.0, 1140.0);
+    let arrow_right = 1122.0;
     let yes_no = (t("menu.choice.on"), t("menu.choice.off"));
     let mut counter = (0, 0);
     for (i, (l, &(y0, y1))) in v.lines.iter().zip(&ys).enumerate() {
@@ -1763,132 +1808,150 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         if y0 < top - 0.5 || y1 > bottom + 0.5 {
             continue;
         }
-        // A heading is not left at the foot without its first row.
         if matches!(l, Line::Heading(_)) && ys.get(i + 1).is_some_and(|&(_, next)| next - scroll > bottom + 0.5) {
             continue;
         }
-        let mid = geo.y((y0 + y1) / 2.0);
+        let mid = geo.y((y0 + y1) * 0.5);
         match l {
-            Line::Heading(title) => c.text(geo.x(lx0), geo.y(y0 + 35.0), title, heading_font, WHITE),
+            Line::Heading(title) => c.text(geo.x(lx0 + 8.0), geo.y(y0 + 24.0), title, heading_font, th.dim),
             Line::Row { label, value, values, control, dim, pending } => {
                 let picked = i == v.picked;
                 let ink = if picked { th.sel_ink } else if *dim { th.dim } else { WHITE };
                 if picked {
-                    c.gradient(geo.x(lx0), geo.y(y0 + 2.0), geo.x(lx1), geo.y(y1 - 2.0), th.sel_bg, th.sel_bg2);
-                    c.gradient(geo.x(lx0), geo.y(y0 + 2.0), geo.x(lx0 + 4.0), geo.y(y1 - 2.0), th.accent, th.accent2);
+                    c.round_rect(geo.x(lx0), geo.y(y0 + 3.0), geo.x(lx1), geo.y(y1 - 3.0), geo.s(8.0), th.sel_bg, 0.92, true);
+                    c.round_rect(geo.x(lx0), geo.y(y0 + 8.0), geo.x(lx0 + 3.5), geo.y(y1 - 8.0), geo.s(2.0), th.accent, 0.98, true);
                 } else {
-                    c.rect(geo.x(lx0), geo.y(y1) - line_t, geo.x(950.0), geo.y(y1), WHITE, 0.12, false);
+                    c.rect(geo.x(lx0 + 8.0), geo.y(y1) - line_t, geo.x(lx1 - 8.0), geo.y(y1), WHITE, 0.06, false);
                 }
                 if *pending {
-                    c.disc(geo.x(lx0 + 10.0), mid, geo.s(3.5), th.accent);
+                    c.disc(geo.x(lx0 + 13.0), mid, geo.s(3.5), th.accent);
                 }
-                let label = c.fitted(label, label_font, geo.s(520.0));
-                c.text(geo.x(lx0 + 16.0), mid, &label, label_font, ink);
-                let label_end = geo.x(lx0 + 16.0) + c.width(&label, label_font);
+                let label = c.fitted(label, label_font, geo.s(540.0));
+                c.text(geo.x(lx0 + 24.0), mid, &label, label_font, ink);
+                let label_end = geo.x(lx0 + 24.0) + c.width(&label, label_font);
                 draw_control(&mut c, geo, *control, value, values, mid, arrow_right, picked, *dim, label_font, label_end, yes_no);
             }
         }
     }
-    // Where the row picked is in the list, under it at the left: "17 / 24".
-    if counter.0 > 0 {
-        let (cf, cy) = ((BODY_FACE, geo.px(23.0), 400), geo.y(879.0));
-        let here = counter.0.to_string();
-        let rest = format!("  /  {}", counter.1);
-        c.text(geo.x(lx0), cy, &here, cf, WHITE);
-        let hw = c.width(&here, cf);
-        c.text(geo.x(lx0) + hw, cy, &rest, cf, th.dim);
-    }
-    // More above or below: a thin light bar at the list's right, as long as the part shown.
+    // Thin scroll indicator.
     let total = content_end - top;
     if total > bottom - top + 0.5 {
-        let (bx0, bx1) = (geo.x(978.0), geo.x(985.0));
+        let (bx0, bx1) = (geo.x(lx1 + 10.0), geo.x(lx1 + 15.0));
         let shown = (bottom - top) / total;
         let t0 = top + (bottom - top) * (scroll / total);
         let t1 = (t0 + (bottom - top) * shown).min(bottom);
-        c.rect(bx0, geo.y(t0), bx1, geo.y(t1), WHITE, 0.3, true);
+        c.round_rect(bx0, geo.y(t0), bx1, geo.y(t1), geo.s(3.0), WHITE, 0.25, true);
     }
 
-    // The help on the right: the title level with the first heading, a pink line under it,
-    // then the text 39 a line.
-    let (hx0, hx1): (f32, f32) = (1182.0, 1869.0);
-    let mut hy = top;
-    c.text(geo.x(hx0), geo.y(hy + 35.0), &v.help_title, heading_font, WHITE);
-    c.gradient(geo.x(hx0), geo.y(hy + 63.0), geo.x(hx1), geo.y(hy + 63.0) + line_t, th.accent, th.accent2);
-    hy += 109.0;
-    let step = 39.0;
-    for l in c.wrap(&v.help_text, help_font, geo.s(hx1 - hx0)) {
-        c.text(geo.x(hx0), geo.y(hy), &l, help_font, WHITE);
+    // Right column: Card 1 (Live VRAM) + Card 2 (Option details).
+    let (hx0, hx1): (f32, f32) = (1176.0, 1738.0);
+    let card_bg = (0x10, 0x14, 0x20);
+    let vram_y1 = 278.0;
+    c.round_rect(geo.x(hx0), geo.y(top), geo.x(hx1), geo.y(vram_y1), geo.s(12.0), card_bg, 0.85, true);
+    c.round_rect_border(geo.x(hx0), geo.y(top), geo.x(hx1), geo.y(vram_y1), geo.s(12.0), line_t, WHITE, 0.10);
+    let (v_used, v_budget) = vice8_gpu::overlay::perf::vram_gib().unwrap_or((0.0, 8.0));
+    let v_frac = if v_budget > 0.0 { (v_used / v_budget).clamp(0.0, 1.0) as f32 } else { 0.0 };
+    c.text(geo.x(hx0 + 20.0), geo.y(top + 26.0), "VRAM", help_strong, th.dim);
+    let v_txt = format!("{v_used:.1} / {v_budget:.1} GB");
+    c.text_right(geo.x(hx1 - 20.0), geo.y(top + 26.0), &v_txt, help_strong, WHITE);
+    let (bar0, bar1, by0, by1) = (geo.x(hx0 + 20.0), geo.x(hx1 - 20.0), geo.y(top + 52.0), geo.y(top + 62.0));
+    c.round_rect(bar0, by0, bar1, by1, geo.s(5.0), WHITE, 0.12, true);
+    if v_frac > 0.01 {
+        let v_col = if v_frac >= 0.92 { (0xF8, 0x71, 0x71) } else if v_frac >= 0.80 { (0xFB, 0xBF, 0x24) } else { th.accent };
+        c.round_rect(bar0, by0, bar0 + (bar1 - bar0) * v_frac, by1, geo.s(5.0), v_col, 0.96, true);
+    }
+
+    // Card 2: Option details.
+    let d_top = vram_y1 + 16.0;
+    c.round_rect(geo.x(hx0), geo.y(d_top), geo.x(hx1), geo.y(bottom), geo.s(12.0), card_bg, 0.85, true);
+    c.round_rect_border(geo.x(hx0), geo.y(d_top), geo.x(hx1), geo.y(bottom), geo.s(12.0), line_t, WHITE, 0.10);
+    let pad_in = 22.0;
+    let mut hy = d_top + 32.0;
+    c.text(geo.x(hx0 + pad_in), geo.y(hy), &v.help_title, heading_font, WHITE);
+    c.gradient(geo.x(hx0 + pad_in), geo.y(hy + 26.0), geo.x(hx1 - pad_in), geo.y(hy + 26.0) + geo.s(2.0).max(1.0), th.accent, th.accent2);
+    hy += 56.0;
+    let step = 30.0;
+    for l in c.wrap(&v.help_text, help_font, geo.s(hx1 - hx0 - pad_in * 2.0)) {
+        if hy > bottom - 28.0 {
+            break;
+        }
+        c.text(geo.x(hx0 + pad_in), geo.y(hy), &l, help_font, WHITE);
         hy += step;
     }
     if v.options.len() > 1 {
-        hy += 18.0;
-        c.text(geo.x(hx0), geo.y(hy), &v.words.options, help_strong, WHITE);
-        hy += 40.0;
+        hy += 14.0;
+        c.text(geo.x(hx0 + pad_in), geo.y(hy), &v.words.options, help_strong, th.dim);
+        hy += 32.0;
         for (n, (o, current)) in v.options.iter().enumerate() {
-            if hy > 960.0 {
+            if hy > bottom - 34.0 {
                 break;
             }
             if v.choosing == Some(n) {
-                c.rect(geo.x(hx0), geo.y(hy - 19.0), geo.x(hx1), geo.y(hy + 19.0), WHITE, 0.25, true);
-                c.rect(geo.x(hx0), geo.y(hy - 19.0), geo.x(hx0 + 6.0), geo.y(hy + 19.0), th.accent, 0.95, true);
+                c.round_rect(geo.x(hx0 + pad_in - 6.0), geo.y(hy - 15.0), geo.x(hx1 - pad_in + 6.0), geo.y(hy + 15.0), geo.s(6.0), th.sel_bg, 0.90, true);
+                c.round_rect(geo.x(hx0 + pad_in - 6.0), geo.y(hy - 11.0), geo.x(hx0 + pad_in - 2.0), geo.y(hy + 11.0), geo.s(2.0), th.accent, 0.98, true);
             }
-            c.text(geo.x(hx0 + 26.0), geo.y(hy), o, if *current { help_strong } else { help_font }, if *current { IVORY } else { WHITE });
-            hy += 38.0;
+            c.text(geo.x(hx0 + pad_in + 12.0), geo.y(hy), o, if *current { help_strong } else { help_font }, if *current { th.accent } else { WHITE });
+            hy += 30.0;
         }
     }
     if !v.notes.is_empty() {
-        hy += 18.0;
+        hy += 14.0;
         for note in &v.notes {
-            // A line after a tab: plain help under the pink warning, in white.
             let (warn, plain) = note.split_once('\t').unwrap_or((note.as_str(), ""));
-            for (part, ink, f) in [(warn, th.accent, (BODY_FACE, geo.px(23.0), 400)), (plain, WHITE, help_font)] {
-                for l in c.wrap(part, f, geo.s(hx1 - hx0)) {
-                    if hy > 990.0 {
+            for (part, ink, f) in [(warn, th.accent, (BODY_FACE, geo.px(18.5), 400)), (plain, WHITE, help_font)] {
+                for l in c.wrap(part, f, geo.s(hx1 - hx0 - pad_in * 2.0)) {
+                    if hy > bottom - 20.0 {
                         break;
                     }
-                    c.text(geo.x(hx0), geo.y(hy), &l, f, ink);
+                    c.text(geo.x(hx0 + pad_in), geo.y(hy), &l, f, ink);
                     hy += step;
                 }
             }
         }
     }
 
-    // The foot: what the menu says, and the buttons.
-    let foot_mid = geo.y(1036.0);
-    let foot_px = geo.px(30.0);
-    let mut right = geo.x(1884.0);
+    // Footer bar inside floating window.
+    let fy_line = geo.y(918.0);
+    c.rect(geo.x(wx0 + 28.0), fy_line, geo.x(wx1 - 28.0), fy_line + line_t, WHITE, 0.10, false);
+    let foot_mid = geo.y(956.0);
+    let foot_px = geo.px(20.0);
+    let mut right = geo.x(wx1 - 28.0);
     for (word, key) in v.words.buttons.iter().rev() {
         right = foot_button(&mut c, geo, right, foot_mid, word, *key, v.pad, foot_px);
-        right -= geo.s(36.0);
+        right -= geo.s(24.0);
     }
-    if let Some(note) = &v.foot_note {
-        let f = (BODY_FACE, geo.px(24.0), 400);
-        let beside = right - geo.x(33.0);
-        let (mid, room) = if c.width(note, f) <= beside { (foot_mid, beside) } else { (geo.y(990.0), geo.s(1851.0)) };
-        let note = c.fitted(note, f, room);
-        c.text(geo.x(33.0), mid, &note, f, th.accent);
-    }
+    let foot_left = if let Some(note) = &v.foot_note {
+        note.clone()
+    } else if counter.0 > 0 {
+        format!("VICE8 1.4.0  ·  {} / {}", counter.0, counter.1)
+    } else {
+        "VICE8 1.4.0".into()
+    };
+    let f = (BODY_FACE, geo.px(19.0), 400);
+    let room = (right - geo.x(wx0 + 28.0) - geo.s(16.0)).max(geo.s(120.0));
+    let shown_foot = c.fitted(&foot_left, f, room);
+    c.text(geo.x(wx0 + 28.0), foot_mid, &shown_foot, f, if v.foot_note.is_some() { th.accent } else { th.dim });
 
-    // Reset the tab? Over all of it.
+    // Reset confirmation modal centered inside the floating window.
     if v.ask_reset {
-        c.rect(0.0, 0.0, w as f32, h as f32, th.modal_bg, 0.96, true);
-        let big = (HEAD_FACE, geo.px(80.0), 400);
-        let mut yy = 448.0;
+        c.round_rect(geo.x(wx0), geo.y(wy0), geo.x(wx1), geo.y(wy1), win_r, th.modal_bg, 0.96, true);
+        let big = (HEAD_FACE, geo.px(56.0), 600);
+        let mut yy = 380.0;
         for l in c.wrap(&v.words.reset_title, big, geo.s(900.0)) {
-            c.text(geo.x(480.0), geo.y(yy), &l, big, WHITE);
-            yy += 86.0;
+            c.text(geo.x(420.0), geo.y(yy), &l, big, WHITE);
+            yy += 64.0;
         }
-        let ly = yy - 86.0 + 53.0;
-        c.gradient(geo.x(480.0), geo.y(ly), geo.x(1130.0), geo.y(ly) + geo.s(2.0).max(1.0), th.accent, th.accent2);
-        let mut ty = ly + 45.0;
-        for l in c.wrap(&v.words.reset_text, help_font, geo.s(620.0)) {
-            c.text(geo.x(480.0), geo.y(ty), &l, help_font, WHITE);
-            ty += 39.0;
+        let ly = yy - 64.0 + 40.0;
+        c.gradient(geo.x(420.0), geo.y(ly), geo.x(1120.0), geo.y(ly) + geo.s(2.0).max(1.0), th.accent, th.accent2);
+        let mut ty = ly + 36.0;
+        for l in c.wrap(&v.words.reset_text, help_font, geo.s(700.0)) {
+            c.text(geo.x(420.0), geo.y(ty), &l, help_font, WHITE);
+            ty += 32.0;
         }
-        let mut right = geo.x(1884.0);
-        right = foot_button(&mut c, geo, right, foot_mid, &v.words.no, 'B', v.pad, foot_px);
-        right -= geo.s(36.0);
-        foot_button(&mut c, geo, right, foot_mid, &v.words.yes, 'A', v.pad, foot_px);
+        let mut r = geo.x(wx1 - 28.0);
+        r = foot_button(&mut c, geo, r, foot_mid, &v.words.no, 'B', v.pad, foot_px);
+        r -= geo.s(28.0);
+        foot_button(&mut c, geo, r, foot_mid, &v.words.yes, 'A', v.pad, foot_px);
     }
     Some((w, h, c.finish()))
 }

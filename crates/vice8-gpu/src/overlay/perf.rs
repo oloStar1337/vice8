@@ -35,11 +35,11 @@ impl Size {
         }
     }
 
-    /// The size after `n` presses of F9 from off: the panel, its short form, off.
+    /// The size after `n` presses of F9 from off: VICE8 HUD (small), detailed (medium), off.
     fn at_press(n: u32) -> Size {
         match n % 3 {
-            1 => Size::Medium,
-            2 => Size::Small,
+            1 => Size::Small,
+            2 => Size::Medium,
             _ => Size::Off,
         }
     }
@@ -48,8 +48,8 @@ impl Size {
     fn presses(self) -> u32 {
         match self {
             Size::Off => 0,
-            Size::Medium => 1,
-            Size::Small => 2,
+            Size::Small => 1,
+            Size::Medium => 2,
         }
     }
 }
@@ -67,11 +67,18 @@ fn toggles() -> u32 {
     }
     let start = match std::env::var("VICE8_PERF_OVERLAY").unwrap_or_default().trim().to_ascii_lowercase().as_str() {
         "" | "0" | "off" => Size::Off,
-        "mini" | "small" => Size::Small,
-        _ => Size::Medium,
+        "medium" | "full" | "2" => Size::Medium,
+        _ => Size::Small,
     };
     let _ = TOGGLES.compare_exchange(UNREAD, start.presses(), Ordering::AcqRel, Ordering::Acquire);
     TOGGLES.load(Ordering::Acquire)
+}
+
+/// Live VRAM usage and budget in GiB for the F10 settings menu's side card.
+pub fn vram_gib() -> Option<(f64, f64)> {
+    crate::host::host()
+        .and_then(|h| h.video_memory_groups())
+        .map(|g| (g[0][1] as f64 / (1u64 << 30) as f64, g[0][0] as f64 / (1u64 << 30) as f64))
 }
 
 /// The panel's size now.
@@ -333,8 +340,8 @@ mod sampler {
         if size == Size::Off {
             return;
         }
-        if size == Size::Small {
-            // (The small panel is painted: its record is `painted`'s.)
+        if size == Size::Small || size == Size::Medium {
+            // Both Small (compact capsule) and Medium (VICE8 telemetry card) are painted.
             super::super::painted::frame(PRESENTS.load(Ordering::Relaxed));
             return;
         }

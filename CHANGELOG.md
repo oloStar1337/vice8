@@ -3,6 +3,16 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] - 2026-12-20
+
+- **VICE8 F9 Telemetry Card (`Medium`)**: Both F9 modes (`Off → Small capsule → Medium card → Off`) now use the painted VICE8 renderer in all 4 launcher themes (`vice`, `obsidian`, `leonida`, `ocean`). The detailed card features the `VI` badge, large hero FPS + real FPS / FG badge, live 64-frame frame-time graph with 33 ms line, `1%`/`0.1%`/`MAX` lows, dynamic bottleneck verdict, `GPU`/`RAM`/`VRAM` progress bars, and pipeline counts.
+- **VICE8 Floating F10 Menu**: Rebuilt as a centered floating rounded translucent glass window (transparent live game around it), with the `VI` badge, rounded pill tabs (`VICE8` first), compact rows with gradient accent bar, `< value >` pill controls with step dots, live `VRAM` side card, details card, and clean bottom footer keycaps. Now opens by default (`style = classic` remains available via `M` or config).
+
+## [1.3.1] - 2026-12-20
+
+- **Hotfix:** Make the new VICE8 **F9** capsule HUD the default first mode (`Off → Small → Medium → Off`, and `VICE8_PERF_OVERLAY=1`/`small`/`mini`/`on` opens Small; `medium`/`full`/`2` opens the detailed table).
+- **Hotfix:** Make the new VICE8 **F10** menu (`look.rs`) the default instead of the legacy classic text panel (`style = classic` remains available via `M` or config).
+
 ## [1.3.0] - 2026-12-20
 
 - Redesign the **F9** performance HUD in VICE8 style: rounded translucent dark capsule, 3px left gradient accent bar, subtle 1px glass border, bold `VI` badge, and live 4-theme sync via `VICE8_OVERLAY_THEME` (`vice`, `obsidian`, `leonida`, `ocean`). All telemetry math preserved (`base fps`, `FG~`, `1%`, `0.1%`, `MAX`, `GPU`, `VRAM`, `RAM`).

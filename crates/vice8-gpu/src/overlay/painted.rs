@@ -4,6 +4,7 @@
 //! VIctory and Darner (`painted/*`).
 
 mod canvas;
+mod card;
 mod paint;
 mod small;
 
@@ -33,6 +34,8 @@ struct Recorder {
     start: Instant,
     /// The last minute's counted frames: when each ended (ms since `start`) and its time.
     minute: VecDeque<(f64, f32)>,
+    /// Recent frame times (ms) for the Medium card graph.
+    history: VecDeque<f32>,
     /// The presents' count and the time at the last paint, and the title's frames since.
     counts: (u64, f64, u32),
     last_paint: f64,
@@ -48,12 +51,13 @@ pub(super) fn frame(presents: u64) {
     let mut held = RECORDER.lock().unwrap_or_else(|e| e.into_inner());
     // The size is read again under the lock that hiding the panel takes: a present that read it
     // before F9 turned the panel off must not make a record (and a thread) anew.
-    if super::perf::size() != super::perf::Size::Small {
+    if super::perf::size() == super::perf::Size::Off {
         return;
     }
     let r = held.get_or_insert_with(|| Recorder {
         start: Instant::now(),
         minute: VecDeque::new(),
+        history: VecDeque::with_capacity(64),
         counts: (presents, 0.0, 0),
         last_paint: -1e9,
         last_frame: None,
@@ -67,14 +71,20 @@ pub(super) fn frame(presents: u64) {
         .replace(at)
         .map_or(0.0, |last| at.duration_since(last).as_secs_f32() * 1000.0);
     r.counts.2 += 1;
+    if ms > 0.0 {
+        r.history.push_back(ms);
+        while r.history.len() > 64 {
+            r.history.pop_front();
+        }
+    }
     if ms > 0.0 && now >= WARM_MS {
         r.minute.push_back((now, ms));
         while r.minute.front().is_some_and(|f| now - f.0 > MINUTE_MS) {
             r.minute.pop_front();
         }
     }
-    // (Not at the first frames: a rate over a few milliseconds is not one.)
-    if now - r.last_paint < EVERY.as_secs_f64() * 1000.0 || now - r.counts.1 < MIN_RATE_MS {
+    // (Allow the very first paint immediately after opening or switching F9 mode.)
+    if r.last_paint >= 0.0 && (now - r.last_paint < EVERY.as_secs_f64() * 1000.0 || now - r.counts.1 < MIN_RATE_MS) {
         return;
     }
     r.last_paint = now;
@@ -87,11 +97,12 @@ pub(super) fn sized(size: super::perf::Size) {
     // Under the record's lock, with the painting thread's showing the picture: what it paints for
     // the size left is not shown after this.
     let mut held = RECORDER.lock().unwrap_or_else(|e| e.into_inner());
-    if size != super::perf::Size::Small {
-        *held = None;
-    }
     if size == super::perf::Size::Off {
+        *held = None;
         super::hide_corner();
+    } else if let Some(r) = held.as_mut() {
+        // Switching Small <-> Medium paints on the very next frame with zero 500 ms lag.
+        r.last_paint = -1e9;
     }
 }
 
@@ -104,7 +115,8 @@ impl Recorder {
         let screen = (presents - presents0) as f64 / secs;
         self.counts = (presents, now, 0);
         let lows = super::perf::frame_lows(self.minute.iter().map(|f| f.1));
-        let (times, _, amd, streamline) = super::perf::generation();
+        let (times, gen_name, amd, streamline) = super::perf::generation();
+        let [made, loaded, _making, waiting] = crate::pipeline::host_counts();
         let (_, height) = output();
         Snapshot {
             fps: title,
@@ -128,8 +140,11 @@ impl Recorder {
                 .and_then(|h| h.video_memory_groups())
                 .map(|g| (g[0][1] as f64 / (1u64 << 30) as f64, g[0][0] as f64 / (1u64 << 30) as f64)),
             ram: crate::host::private_resident() as f64 / (1u64 << 30) as f64,
-
             height,
+            size: super::perf::size(),
+            history_ms: self.history.iter().copied().collect(),
+            pipelines: (made + loaded, waiting),
+            gen_name,
         }
     }
 }
@@ -162,15 +177,20 @@ fn paint_loop(from: Receiver<Snapshot>) {
         if RECORDER.lock().unwrap_or_else(|e| e.into_inner()).is_none() {
             continue;
         }
-        let mut canvas = small::paint(&s, s.height);
-        // VICE8 rounded capsule with left gradient accent bar and subtle glass border.
-        let k = small::scale(s.height) * super::panels::scale();
-        draw_vice8_capsule(&mut canvas.px, canvas.w, canvas.h, paint::theme(), k);
+        let canvas = match s.size {
+            super::perf::Size::Medium => card::paint(&s, s.height),
+            _ => {
+                let mut c = small::paint(&s, s.height);
+                let k = small::scale(s.height) * super::panels::scale();
+                draw_vice8_capsule(&mut c.px, c.w, c.h, paint::theme(), k);
+                c
+            }
+        };
         let strip = Arc::new((canvas.w, canvas.h, straight(&canvas.px)));
         // Under the record's lock, which a change of size takes: a picture made as the panel is
         // hidden is not shown after.
         let held = RECORDER.lock().unwrap_or_else(|e| e.into_inner());
-        if held.is_some() && super::perf::size() == super::perf::Size::Small {
+        if held.is_some() && super::perf::size() != super::perf::Size::Off {
             super::show_painted_in_corner(shows(strip));
         }
     }
@@ -315,6 +335,7 @@ mod tests {
         Recorder {
             start: Instant::now(),
             minute: (0..frames).map(|i| (i as f64, 10.0)).collect(),
+            history: VecDeque::new(),
             counts: (0, 0.0, 0),
             last_paint: -1e9,
             last_frame: None,

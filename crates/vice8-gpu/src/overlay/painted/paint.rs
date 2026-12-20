@@ -22,6 +22,11 @@ pub(super) struct Snapshot {
     pub(super) vram: Option<(f64, f64)>,
     pub(super) ram: f64,
     pub(super) height: u32,
+    pub(super) size: super::super::perf::Size,
+    pub(super) history_ms: Vec<f32>,
+    /// Host pipelines: (ready, compiling).
+    pub(super) pipelines: (u64, u64),
+    pub(super) gen_name: &'static str,
 }
 
 use std::sync::OnceLock;
@@ -33,7 +38,11 @@ pub(super) struct ThemePalette {
     pub(super) accent: [u8; 3],
     pub(super) accent2: [u8; 3],
     pub(super) good: [u8; 3],
+    pub(super) warn: [u8; 3],
+    pub(super) danger: [u8; 3],
     pub(super) ground: [f32; 3],
+    pub(super) card_bg: [u8; 3],
+    pub(super) bar_bg: [u8; 3],
 }
 
 const THEME_VICE: ThemePalette = ThemePalette {
@@ -42,7 +51,11 @@ const THEME_VICE: ThemePalette = ThemePalette {
     accent: [255, 77, 136],
     accent2: [255, 122, 89],
     good: [52, 211, 153],
+    warn: [251, 191, 36],
+    danger: [248, 113, 113],
     ground: [10.0, 12.0, 20.0],
+    card_bg: [12, 14, 22],
+    bar_bg: [34, 38, 52],
 };
 
 const THEME_OBSIDIAN: ThemePalette = ThemePalette {
@@ -51,7 +64,11 @@ const THEME_OBSIDIAN: ThemePalette = ThemePalette {
     accent: [56, 189, 248],
     accent2: [99, 102, 241],
     good: [52, 211, 153],
+    warn: [251, 191, 36],
+    danger: [248, 113, 113],
     ground: [12.0, 14.0, 20.0],
+    card_bg: [13, 16, 24],
+    bar_bg: [30, 36, 48],
 };
 
 const THEME_LEONIDA: ThemePalette = ThemePalette {
@@ -60,7 +77,11 @@ const THEME_LEONIDA: ThemePalette = ThemePalette {
     accent: [255, 110, 97],
     accent2: [255, 153, 102],
     good: [52, 211, 153],
+    warn: [251, 191, 36],
+    danger: [248, 113, 113],
     ground: [15.0, 11.0, 24.0],
+    card_bg: [16, 12, 26],
+    bar_bg: [42, 34, 58],
 };
 
 const THEME_OCEAN: ThemePalette = ThemePalette {
@@ -69,7 +90,11 @@ const THEME_OCEAN: ThemePalette = ThemePalette {
     accent: [45, 212, 191],
     accent2: [56, 189, 248],
     good: [52, 211, 153],
+    warn: [251, 191, 36],
+    danger: [248, 113, 113],
     ground: [8.0, 18.0, 25.0],
+    card_bg: [9, 20, 28],
+    bar_bg: [24, 44, 56],
 };
 
 pub(super) fn theme() -> &'static ThemePalette {
