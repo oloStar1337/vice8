@@ -563,11 +563,15 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg>
       <span data-i18n="telemetry">Телеметрия</span>
     </button>
+    <button class="nav-item" data-page="prefs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09c-.658.003-1.25.396-1.51 1z"/></svg>
+      <span data-i18n="prefs">Параметры</span>
+    </button>
 
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.4</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.5</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -615,39 +619,12 @@
       <div class="page-head">
         <div>
           <h2 data-i18n="settings_title">Графика и производительность</h2>
-          <p data-i18n="settings_note">Перед сохранением создаётся резервная копия. Тема синхронизируется с оверлеем F9/F10.</p>
-        </div>
-        <div class="pill-group">
-          <button class="pill" data-lang="ru">RU</button>
-          <button class="pill" data-lang="en">EN</button>
-          <div class="divider-v"></div>
-          <button class="pill" data-theme-btn="vice">Vice</button>
-          <button class="pill" data-theme-btn="obsidian">Obsidian</button>
-          <button class="pill" data-theme-btn="leonida">Leonida</button>
-          <button class="pill" data-theme-btn="ocean">Ocean</button>
+          <p data-i18n="settings_note">Перед сохранением автоматически создаётся резервная копия.</p>
         </div>
       </div>
 
       <div class="panel">
         <div class="fields-grid" id="fieldsGrid"></div>
-        <div class="settings-extra">
-          <div class="advisor-row">
-            <span data-i18n="advisor">Советник</span>
-            <select class="select" id="advisorSel"></select>
-          </div>
-          <div class="toggles">
-            <label class="toggle">
-              <input type="checkbox" id="chkGpuProfile" />
-              <span class="switch"></span>
-              <span data-i18n="gpu_prof">Профилирование GPU</span>
-            </label>
-            <label class="toggle">
-              <input type="checkbox" id="chkResetKeep" />
-              <span class="switch"></span>
-              <span data-i18n="reset_keep">FSR 2x · без повтора при сбросе</span>
-            </label>
-          </div>
-        </div>
       </div>
 
       <div class="page-foot">
@@ -802,6 +779,63 @@
         </div>
       </div>
     </section>
+
+    <!-- PREFERENCES -->
+    <section class="page" id="page-prefs">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="prefs_title">Параметры</h2>
+          <p data-i18n="prefs_note">Язык, тема оформления и дополнительные опции запуска.</p>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;width:100%;max-width:1480px;margin:0 auto">
+        <div class="panel">
+          <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:14px" data-i18n="prefs_ui_title">Интерфейс и тема</h3>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:12.5px;font-weight:600;color:var(--muted)" data-i18n="prefs_lang">Язык</span>
+              <div class="pill-group">
+                <button class="pill" data-lang="ru">RU</button>
+                <button class="pill" data-lang="en">EN</button>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:12.5px;font-weight:600;color:var(--muted)" data-i18n="prefs_theme">Тема</span>
+              <div class="pill-group">
+                <button class="pill" data-theme-btn="vice">Vice</button>
+                <button class="pill" data-theme-btn="obsidian">Obsidian</button>
+                <button class="pill" data-theme-btn="leonida">Leonida</button>
+                <button class="pill" data-theme-btn="ocean">Ocean</button>
+              </div>
+            </div>
+          </div>
+          <p style="margin-top:12px;font-size:12px;color:var(--dim)" data-i18n="prefs_theme_hint">Выбранная тема автоматически синхронизируется с внутриигровым оверлеем F9/F10.</p>
+        </div>
+
+        <div class="panel">
+          <h3 style="font-size:14px;font-weight:800;color:#fff;margin-bottom:14px" data-i18n="prefs_launch_title">Параметры запуска</h3>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px">
+            <div class="advisor-row">
+              <span data-i18n="advisor">Советник</span>
+              <select class="select" id="advisorSel"></select>
+            </div>
+            <div class="toggles">
+              <label class="toggle">
+                <input type="checkbox" id="chkGpuProfile" />
+                <span class="switch"></span>
+                <span data-i18n="gpu_prof">Профилирование GPU</span>
+              </label>
+              <label class="toggle">
+                <input type="checkbox" id="chkResetKeep" />
+                <span class="switch"></span>
+                <span data-i18n="reset_keep">FSR 2x · без повтора при сбросе</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -839,10 +873,14 @@ window.__vice8_reply = (id, ok, payload) => {
 
 const I18N = {
   ru: {
-    nav: "НАВИГАЦИЯ", home: "Главная", settings: "Настройки", mods: "Моды", diag: "Диагностика", saves: "Сохранения", telemetry: "Телеметрия",
+    nav: "НАВИГАЦИЯ", home: "Главная", settings: "Настройки", mods: "Моды", diag: "Диагностика", saves: "Сохранения", telemetry: "Телеметрия", prefs: "Параметры",
     check_upd: "Обновить с GitHub", play: "ИГРАТЬ", warm: "Прогреть кэш", clean_vram: "Очистить VRAM",
     settings_title: "Графика и производительность",
-    settings_note: "Перед сохранением создаётся резервная копия. Тема синхронизируется с оверлеем F9/F10.",
+    settings_note: "Перед сохранением автоматически создаётся резервная копия.",
+    prefs_title: "Параметры", prefs_note: "Язык, тема оформления и дополнительные опции запуска.",
+    prefs_ui_title: "Интерфейс и тема", prefs_launch_title: "Параметры запуска",
+    prefs_lang: "Язык", prefs_theme: "Тема",
+    prefs_theme_hint: "Выбранная тема автоматически синхронизируется с внутриигровым оверлеем F9/F10.",
     advisor: "Советник", gpu_prof: "Профилирование GPU", reset_keep: "FSR 2x · без повтора при сбросе",
     reset: "Сбросить правки", restore: "Вернуть прошлые", save: "Сохранить настройки",
     repair: "Докачать DLL", pick_game: "Указать папку игры", pick_game_short: "Папка игры", game_dir_saved: "Папка игры сохранена:", diag_title: "Диагностика системы", diag_note: "Автоматическая проверка железа, кэша шейдеров, файла подкачки и настроек RDNA 2.",
@@ -872,10 +910,14 @@ const I18N = {
     save_imported_ok: "Сохранение импортировано:", save_bak_deleted: "Бэкап удалён.",
   },
   en: {
-    nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry",
+    nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry", prefs: "Preferences",
     check_upd: "Check updates", play: "PLAY", warm: "Pre-warm cache", clean_vram: "Free VRAM",
     settings_title: "Graphics & Performance",
-    settings_note: "A backup is created before saving. Theme syncs live to the in-game F9/F10 overlay.",
+    settings_note: "A backup is created automatically before saving.",
+    prefs_title: "Preferences", prefs_note: "Language, visual theme and extra launch options.",
+    prefs_ui_title: "Interface & Theme", prefs_launch_title: "Launch Options",
+    prefs_lang: "Language", prefs_theme: "Theme",
+    prefs_theme_hint: "The selected theme syncs automatically to the in-game F9/F10 overlay.",
     advisor: "Advisor", gpu_prof: "GPU profiling", reset_keep: "FSR 2x · no repeat on reset",
     reset: "Reset changes", restore: "Restore previous", save: "Save settings",
     repair: "Get missing DLLs", pick_game: "Select game folder", pick_game_short: "Game folder", game_dir_saved: "Game folder saved:", diag_title: "PC Check", diag_note: "Live health check for GPU, RAM/pagefile, shader cache, disk space, and RDNA 2 safety.",
