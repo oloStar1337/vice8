@@ -205,8 +205,8 @@ if ($Profile) {
     Assert-FrameGenerationProfile $gameSettings $opt['keep_srv_layout']
 }
 
-# 3. VRAM Guard: inspect Dedicated VRAM consumers (RX 6600 XT 8 GB)
-Write-Host "`n=== VRAM Guard (RX 6600 XT 8 GB) ===" -ForegroundColor Cyan
+# 3. VRAM Guard: inspect Dedicated VRAM consumers (RDNA 2)
+Write-Host "`n=== VRAM Guard (RDNA 2) ===" -ForegroundColor Cyan
 $vramRows = @()
 try {
     $samples = Get-Counter '\GPU Process Memory(*)\Dedicated Usage' -ErrorAction SilentlyContinue |
@@ -270,7 +270,7 @@ Get-ChildItem env:VICE8_* -ErrorAction SilentlyContinue | ForEach-Object { Remov
 if($bridgePort -and $bridgePort.Trim() -match '^[0-9]{1,5}$' -and [int]$bridgePort -gt 0 -and [int]$bridgePort -le 65535){$env:VICE8_LIVE_BRIDGE_PORT=$bridgePort.Trim()}
 if($disabledMods){$env:VICE8_NO_MODS='1'}
 if($requestedTheme -in 'vice','obsidian','leonida','ocean'){$env:VICE8_OVERLAY_THEME=$requestedTheme}
-if($LauncherUI -and !$ABThreads -and !$WarmMain){$env:VICE8_THIN_THREADS='8'}
+# Let the runner choose 2..8 translators based on available logical processors.
 if($GpuProfile -and !$ABThreads -and !$WarmMain){$env:VICE8_CARD_TIMES='1'}
 if($FsrResetKeep -and !$ABThreads -and !$WarmMain){$env:VICE8_FSR_RESET_KEEP='1'}
 $env:VICE8_CACHE_DIR = Join-Path $stableRoot 'cache'
@@ -397,7 +397,7 @@ if ($opt['card_budget'] -match '^[1-9][0-9]*$') { $args_ += @('--card-budget', $
 $args_ += '--'
 if (-not $Intro) { $args_ += '-skipToIIS' }
 
-Write-Host "`nLaunching VICE8 [$suffix] (Zen 4 / 8 GB RDNA 2):" -ForegroundColor Green
+Write-Host "`nLaunching VICE8 [$suffix] (x86-64 / RDNA 2):" -ForegroundColor Green
 Write-Host "  exe:     $larpExe"
 Write-Host "  console: Xbox Series $(if ($SeriesX) { 'X' } else { 'S' }) | stream_budget=$($opt['stream_budget']) | anisotropy=$($opt['anisotropy'])x | gpu_debug=$($opt['gpu_debug']) | pipeline_hold=$($opt['pipeline_hold'])"
 Write-Host "  logs:    $runDir"

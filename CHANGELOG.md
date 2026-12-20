@@ -3,6 +3,13 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.2] - 2026-12-20
+
+- Ship a baseline Windows x86-64 runner and launcher together, with an RDNA 2 profile. Drop the fixed worker override.
+- Use PCI IDs for discrete Navi 21–24 VRAM counters and show the actual adapter name.
+- Verify the included runner and download missing runtime dependencies only after confirmation.
+- Restore the source-tree marker for cache protection and make the ultrawide output check independent of a Unix temporary directory.
+
 ## [1.2.1] - 2026-12-20
 
 - Bundle launch support scripts and a setup wizard for the existing Zen 4 runner.

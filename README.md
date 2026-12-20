@@ -1,18 +1,23 @@
 # VICE8
 
-High-performance Windows D3D12 compatibility layer and **native Rust WebView2 launcher** tuned for **8 GB RDNA 2 GPUs** (with Zen 4 Fat LTO optimization).
+High-performance Windows D3D12 compatibility layer and **native Rust WebView2 launcher** tuned for **8 GB RDNA 2 GPUs** (Windows x86-64, Fat LTO).
 
 ![VICE8 Launcher — Home](docs/preview-home.png)
 
 > **Disclaimer:** This repository contains **NO game files**, **NO copyrighted assets**, **NO saves**, and **NO proprietary third-party DLLs**. Users must supply their own legally obtained files.
 
-## Install v1.2.1 on Windows x64
+## Install v1.2.2 · Windows x64 / Radeon RDNA 2
 
-1. Download the [launcher update ZIP](https://github.com/oloStar1337/vice8/releases/download/v1.2.1/VICE8-v1.2.1-win64-zen4.zip). Extract it into a writable folder. For v1.2.0, extract alongside the existing bin folder. Keep your backups. Do not mix different runner builds.
-2. Run setup.cmd and select your existing game executable. Setup checks the SHA-256 of the unchanged v1.2.0 Zen 4 runner. If it is missing, setup asks before downloading the previous release from this repository and verifies both the archive and the runner. Offline users can supply the original bin/vice8.exe instead.
-3. Open vice8/vice8-launcher.exe. The old launcher at the folder root is obsolete. Keep dev and vice8 together. WebView2 Runtime is required. Install Python 3.14 for the optional telemetry reports. The game and third-party runtime libraries are not included.
+1. Download the [complete VICE8 runner and launcher](https://github.com/oloStar1337/vice8/releases/download/v1.2.2/VICE8-v1.2.2-win64-rdna2.zip). Extract into a **new writable folder** outside the source tree. Keep the dev and vice8 folders together. Back up saves before migrating.
+2. Run **setup.cmd** and select your existing game executable. With your approval, setup downloads missing runtime files from Microsoft, SDL and AMD and verifies SHA-256. No earlier release is needed.
+3. Start **vice8/vice8-launcher.exe**. For an existing installation, use the Save Manager to back up and restore your own saves. Do not copy the old bin folder over this build.
 
-This patch improves backup verification, save import and restore, settings, mod installation, run labels and update detection. The runner and shaders have not changed. The previous release must remain available for automatic setup.
+### Compatibility
+
+- Windows x64 with current graphics drivers, [Visual C++ x64 runtime](https://aka.ms/vs/17/release/vc_redist.x64.exe) and [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Python 3.14 is optional for reports.
+- Intel and AMD x86-64 CPU target. The runner chooses 2–8 translation workers based on available logical processors. No Zen 4 tuning or global AVX2 requirement in the compiler flags. The game runs native code and may need newer CPU features. Only the Ryzen 7 7700 / RX 6600 XT machine was used for local checks.
+- Designed for **discrete Radeon RX 6000 series with 8 GB or more VRAM**. Lower-memory cards, integrated graphics and other GPU families are unverified. No game files or third-party runtime DLLs are bundled.
+- Offline setup accepts the exact files listed in [setup.ps1](distribution/dev/setup.ps1) under vice8/bin. Use Microsoft.Direct3D.D3D12 1.620.2 x64 in D3D12/, SDL 3.4.20 x64 in bin/, and the three signed AMD FidelityFX SDK 2.4.0 DLLs in fsr/. Setup preserves existing matching files and stops on a checksum mismatch.
 
 ## Highlights
 
@@ -47,23 +52,17 @@ This patch improves backup verification, save import and restore, settings, mod 
 
 ## Building from Source
 
-```powershell
-# Runner (Zen 4 / MSVC)
-cargo build --release --package vice8
+From a Windows x64 MSVC developer environment with Rust 1.98.1, the Windows SDK, DXC, clang-cl, lld-link, llvm-lib, llvm-rc and llvm-cvtres on PATH, run the following from the repository root.
 
-# Native WebView2 Launcher
-# Provide llvm-rc and llvm-cvtres on PATH or set LLVM_BIN.
-cd vice8-launcher
-cargo build --release
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-x64.ps1
 ```
 
-## Previous verification (v1.2.0)
+The build script sets portable CPU flags for both toolchains. It stages the runner, launcher and scripts under target/release-package. Copy that folder outside the source tree before running setup.
 
-- `cargo check --workspace` & `--features diagnostics`: **0 errors**
-- Unit tests (`RUST_TEST_THREADS=1`): **1,167 passed, 0 failed**
-- DXIL validation: **26,148 / 26,148 translated**, 0 new errors (74 known upstream items)
-- Offline shader pre-warm: **25,753 / 25,985 prepared** (232 skipped)
-- `vice8-launcher.exe --self-check` (`v1.2.0`): **6/6 PC Check OK**, **12 catalog mods**, **5 save slots detected**
+## Verification for v1.2.2
+
+The runner CLI, D3D12 SDK exports, launcher self-check and setup downloads were checked on a Ryzen 7 7700 / RX 6600 XT. A placeholder path was used for the launch script check. No gameplay or cross-CPU benchmark was performed. Selected library tests and launcher tests passed. The full workspace test build remains blocked by stale vice8-game tests and the standalone vice8-opus SIMD build. The shader cache uses source-based keys because the translation manifest is stale. Existing users may see a shader rebuild.
 
 ## License
 

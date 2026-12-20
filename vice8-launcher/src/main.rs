@@ -274,7 +274,7 @@ fn recent_peak_vram(runs_dir: &Path) -> u64 {
 
 fn get_vram_json(p: &Paths) -> Value {
     let script = format!(
-        ". '{}'; $c = Get-RadeonUsage; $g = (Get-CimInstance Win32_VideoController | Where-Object {{ $_.Name -notmatch 'Basic|Virtual|Remote|Parsec|Citrix' }} | Select-Object -First 1).Name; @{{ used = [int]$c.Used; total = [int]$c.Total; gpu = [string]$g }} | ConvertTo-Json -Compress",
+        ". '{}'; $c = Get-RadeonUsage; $g = $c.Model; @{{ used = [int]$c.Used; total = [int]$c.Total; gpu = [string]$g }} | ConvertTo-Json -Compress",
         p.gpu_ps1.to_string_lossy().replace('\'', "''")
     );
     match run_ps(&script) {
@@ -598,7 +598,7 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
     json!([
         {
             "id": "gpu",
-            "ok": free_vram > 1500,
+            "ok": total_vram >= 7600 && free_vram > 1500,
             "val": format!("{gpu_name} · {free_vram} / {total_vram} MiB")
         },
         {
@@ -1418,6 +1418,11 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
     }
     if !p.game_exe.is_file() || !p.vice8.join("game-dir.txt").is_file() || !p.opt_ini.is_file() {
         return Err("Run setup.cmd in the extracted VICE8 folder first.".into());
+    }
+    for file in ["D3D12/D3D12Core.dll","D3D12/d3d12SDKLayers.dll","SDL3.dll","fsr/amd_fidelityfx_loader_dx12.dll","fsr/amd_fidelityfx_framegeneration_dx12.dll","fsr/amd_fidelityfx_upscaler_dx12.dll"] {
+        if !p.vice8.join("bin").join(file).is_file() {
+            return Err(format!("Missing {file}. Run setup.cmd to install runtime files."));
+        }
     }
     let mut cmd = Command::new("powershell.exe");
     cmd.args([
