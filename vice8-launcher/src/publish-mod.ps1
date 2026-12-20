@@ -15,10 +15,8 @@ foreach ($item in (Get-ChildItem -LiteralPath $mods -Recurse -File)) {
     }
     $plan += [pscustomobject]@{source=$item.FullName;target=$target;relative=$relative;replace=$replace}
 }
-if (!$plan.Count) {
-    # All binaries/configs already exist in mods folder; treat as up-to-date.
-    $done = @()
-} else {
+$done = @()
+if ($plan.Count) {
 try {
     foreach ($entry in $plan) {
         $folder = Split-Path -Parent $entry.target
