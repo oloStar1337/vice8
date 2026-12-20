@@ -269,8 +269,6 @@ mod sampler {
     const RATE_OVER_MS: f32 = 1000.0;
     /// The frames the lows and the longest frame are of: the last minute's.
     const LOWS_OVER_MS: f32 = 60_000.0;
-    /// The lows have a figure from this many frames on.
-    const LOWS_LEAST: usize = 100;
     /// The samples of the presents' count the presented rate is over (the
     /// last second's, at [`REFRESH`]).
     const PRESENT_SAMPLES: usize = 5;
@@ -719,7 +717,7 @@ mod sampler {
                 let mut after = rate.chars().count() as u16 * 2 + 1;
                 head.push(span(0, rate, Tone::Heading));
                 if let Some(shown) = shown {
-                    let shown = format!("({shown:.0})");
+                    let shown = format!("(~{shown:.0})");
                     let width = shown.chars().count() as u16;
                     head.push(span(after, shown, Tone::Rgb(GENERATED)));
                     after += width + 1;
@@ -787,16 +785,10 @@ mod sampler {
             // The last minute's frames: the slowest hundredth and the
             // slowest thousandth of them, each as the mean of those
             // frames' times (at least one frame), and the longest.
-            let mut slowest: Vec<f32> = self.minute.iter().copied().collect();
-            slowest.sort_by(|a, b| b.total_cmp(a));
-            let low = |share: f32| {
-                let k = ((slowest.len() as f32 * share).ceil() as usize).max(1);
-                slowest[..k].iter().sum::<f32>() / k as f32
-            };
-            if slowest.len() >= LOWS_LEAST {
-                rows.push(line(vice8_core::i18n::text("perf.1pct_low"), rate_and_time(low(0.01)), Tone::Value));
-                rows.push(line(vice8_core::i18n::text("perf.01pct_low"), rate_and_time(low(0.001)), Tone::Value));
-                rows.push(line(vice8_core::i18n::text("perf.longest"), rate_and_time(slowest[0]), Tone::Dim));
+            if let Some([one, tenth, longest]) = super::frame_lows(self.minute.iter().copied()) {
+                rows.push(line(vice8_core::i18n::text("perf.1pct_low"), rate_and_time(one), Tone::Value));
+                rows.push(line(vice8_core::i18n::text("perf.01pct_low"), rate_and_time(tenth), Tone::Value));
+                rows.push(line(vice8_core::i18n::text("perf.longest"), rate_and_time(longest), Tone::Dim));
             } else {
                 for key in ["perf.1pct_low", "perf.01pct_low", "perf.longest"] {
                     rows.push(line(vice8_core::i18n::text(key), "-", Tone::Dim));
@@ -962,7 +954,7 @@ mod sampler {
         #[test]
         fn fit_counts_wide_characters_twice() {
             assert_eq!(fit("resolution", 3), "res");
-            assert_eq!(fit("分辨率", 3), "分");
+            assert_eq!(fit("е€†иѕЁзЋ‡", 3), "е€†");
             assert_eq!(fit("RT", 10), "RT");
         }
     }

@@ -192,7 +192,7 @@ fn run_ps(script: &str) -> Result<String, String> {
     let script = format!(
         "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); $ErrorActionPreference='Stop'; {script}"
     );
-    let out = Command::new("powershell.exe")
+    let out = Command::new("powershell.exe").env_remove("PSModulePath")
         .args([
             "-NoProfile",
             "-ExecutionPolicy",
@@ -210,7 +210,7 @@ fn run_ps(script: &str) -> Result<String, String> {
 }
 
 fn is_runner_busy() -> bool {
-    let out = Command::new("powershell.exe")
+    let out = Command::new("powershell.exe").env_remove("PSModulePath")
         .args([
             "-NoProfile",
             "-Command",
@@ -362,6 +362,12 @@ fn get_state_json(p: &Paths) -> Value {
                 })
             })
             .unwrap_or(false);
+    let game_exe = Paths::detect().game_exe;
+    let game_ok = game_exe.is_file();
+    let game_dir = game_exe
+        .parent()
+        .map(|d| d.to_string_lossy().to_string())
+        .unwrap_or_default();
     json!({
         "version": CURRENT_VERSION,
         "repo": REPO_SLUG,
@@ -371,6 +377,8 @@ fn get_state_json(p: &Paths) -> Value {
         "shaders": read_prepared_shaders(&p.prepare_log),
         "busy": is_runner_busy(),
         "has_backup": has_backup,
+        "game_ok": game_ok,
+        "game_dir": game_dir,
     })
 }
 
@@ -544,6 +552,30 @@ fn get_run_metrics(p: &Paths, path_str: &str) -> Result<Value, String> {
     Ok(v)
 }
 
+fn runtime_report(p:&Paths)->Result<Value,String>{
+    let file=p.dev.join("setup.ps1").to_string_lossy().replace('\'',"''");
+    let text=run_ps(&format!("& '{file}' -ReportOnly"))?;
+    serde_json::from_str(&text).map_err(|e|format!("Runtime check: {e}"))
+}
+fn ensure_runtime(p:&Paths)->Result<(),String>{
+    let info=runtime_report(p)?;
+    if let Some(bad)=info["invalid"].as_array().filter(|a|!a.is_empty()){
+        return Err(format!("SHA-256 mismatch. Existing files preserved: {bad:?}"))
+    }
+    if info["vc"].as_array().is_some_and(|v|!v.is_empty()){
+        return Err("Install Microsoft Visual C++ Redistributable x64 (see PC Check)".into())
+    }
+    if info["missing"].as_array().is_some_and(|a|!a.is_empty()){
+        let file=p.dev.join("setup.ps1").to_string_lossy().replace('\'',"''");
+        run_ps(&format!("& '{file}' -RuntimeOnly -Launcher"))?;
+        let after=runtime_report(p)?;
+        if ["missing","invalid"].iter().any(|k|after[*k].as_array().is_none_or(|a|!a.is_empty())){
+            return Err("Runtime verification failed".into())
+        }
+    }
+    Ok(())
+}
+
 fn pc_check_json(p: &Paths) -> Value {
     let opt = read_ini(&p.opt_ini);
     let game = read_ini(&p.game_ini);
@@ -551,13 +583,16 @@ fn pc_check_json(p: &Paths) -> Value {
     let drive = p.vice8.to_string_lossy().chars().next().filter(char::is_ascii_alphabetic).unwrap_or('?');
     let sys_script = r#"
 $os = Get-CimInstance Win32_OperatingSystem
-$pf = Get-CimInstance Win32_PageFileUsage | Select-Object -First 1
+$pf = @(Get-CimInstance Win32_PageFileUsage)
+$cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
 @{
   ram_gb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
-  pf_name = if($pf){[string]$pf.Name}else{''}
-  pf_mb = if($pf){[int]$pf.AllocatedBaseSize}else{0}
-  pf_used_mb = if($pf){[int]$pf.CurrentUsage}else{0}
+  cpu = [string]$cpu.Name
+  cores = [int]$cpu.NumberOfCores
+  threads = [Environment]::ProcessorCount
+  pf_mb = if($pf){[int]($pf | Measure-Object AllocatedBaseSize -Sum).Sum}else{0}
+  pf_used_mb = if($pf){[int]($pf | Measure-Object CurrentUsage -Sum).Sum}else{0}
   d_free_gb = if($d){[math]::Round($d.Free / 1GB, 1)}else{0}
 } | ConvertTo-Json -Compress
 "#;
@@ -585,30 +620,49 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
         .get("mirror_quality")
         .map(String::as_str)
         .unwrap_or("?");
-    let vhd = game
+    let _vhd = game
         .get("vehicle_hd_count")
         .map(String::as_str)
         .unwrap_or("?");
-    let game_ok = p.game_exe.is_file();
+    let game_ok = Paths::detect().game_exe.is_file();
     let gpu_name = vram["gpu_short"].as_str().unwrap_or("GPU");
     let total_vram = vram["total"].as_u64().unwrap_or(0);
     let used_vram = vram["used"].as_u64().unwrap_or(0);
     let free_vram = total_vram.saturating_sub(used_vram);
 
+    let report=runtime_report(p).unwrap_or_else(|e|json!({"error":e}));
+    let list=|key:&str|report[key].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+    let (missing,bad,vc)=(list("missing"),list("invalid"),list("vc"));
+    let runtime_ok=report["total"]==6 && missing.is_empty() && bad.is_empty() && vc.is_empty();
+    let mut issues=Vec::new();
+    if let Some(e)=report["error"].as_str(){issues.push(e.to_string())}
+    if !missing.is_empty(){issues.push(format!("Missing: {missing}"))}
+    if !bad.is_empty(){issues.push(format!("SHA-256 mismatch: {bad}"))}
+    if !vc.is_empty(){issues.push(format!("Install Visual C++ x64: {vc}"))}
+    let cpu=sys["cpu"].as_str().unwrap_or("Unknown");
+    let cores=sys["cores"].as_u64().unwrap_or(0);
+    let threads=sys["threads"].as_u64().unwrap_or(0);
+    let sys_ok=sys["ram_gb"].is_number();
+    let fg=game.get("frame_generation").map(String::as_str).unwrap_or("?");
+    let ready=game.contains_key("frame_generation") && opt.contains_key("keep_srv_layout") && opt.contains_key("alias_tiled");
     json!([
+        {
+            "id":"cpu","ok":threads>0,"val":format!("{cpu} · {cores}C / {threads}T")
+        },
+        {"id":"runtime","ok":runtime_ok,"val":if runtime_ok {"6/6 SHA-256 · D3D12 · SDL3 · FSR · VC++".to_string()}else{issues.join(" · ")}},
         {
             "id": "gpu",
             "ok": total_vram >= 7600 && free_vram > 1500,
-            "val": format!("{gpu_name} · {free_vram} / {total_vram} MiB")
+            "val": if total_vram==0 {"RDNA 2 / VRAM counters unavailable".into()}else{format!("{gpu_name} · {free_vram} / {total_vram} MiB free")}
         },
         {
             "id": "ram",
-            "ok": ram_gb >= 15.5 && pf_mb >= 16384,
-            "val": format!("{ram_gb:.0} GB RAM · Pagefile {pf_mb} MB ({pf_used} used)")
+            "ok": sys_ok && ram_gb >= 15.5 && pf_mb > 0,
+            "val": if sys_ok {format!("{ram_gb:.1} GiB RAM · Pagefile {pf_used}/{pf_mb} MiB used")} else {"Windows counters unavailable".to_string()}
         },
         {
             "id": "cache",
-            "ok": shaders >= 25000 && drawn_ok,
+            "ok": shaders > 0 && drawn_ok,
             "val": format!("{shaders} shaders · drawn-pipelines {}", if drawn_ok { "OK" } else { "missing" })
         },
         {
@@ -618,8 +672,8 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
         },
         {
             "id": "rdna2",
-            "ok": keep_srv == "off" && alias_tiled == "on" && gi == "medium" && vhd == "0",
-            "val": format!("keep_srv={keep_srv} · alias_tiled={alias_tiled} · GI={gi} · mirror={mirror}")
+            "ok": ready && (fg != "2x" || keep_srv == "off") && alias_tiled == "on",
+            "val": format!("FG={fg} · keep_srv={keep_srv} · alias_tiled={alias_tiled} · GI={gi} · mirror={mirror}")
         },
         {
             "id": "game",
@@ -1338,7 +1392,7 @@ fn import_save_zip(p: &Paths) -> Result<Value, String> {
         $d.Filter='Save archives (*.zip)|*.zip'; \
         $d.Title='Import GTA VI Save Archive'; \
         if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.FileName }";
-    let picked = Command::new("powershell.exe")
+    let picked = Command::new("powershell.exe").env_remove("PSModulePath")
         .args(["-NoProfile", "-STA", "-Command", pick_script])
         .creation_flags(CREATE_NO_WINDOW)
         .output()
@@ -1397,7 +1451,8 @@ fn check_github_update() -> Result<Value, String> {
     let script = format!(
         "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
          $r=Invoke-RestMethod -Uri 'https://api.github.com/repos/{REPO_SLUG}/releases/latest' -Headers @{{'User-Agent'='VICE8-Launcher'}} -TimeoutSec 6; \
-         @{{ tag=[string]$r.tag_name; url=[string]$r.html_url; notes=[string]$r.body; published=[string]$r.published_at }} | ConvertTo-Json -Compress"
+         $zip=$r.assets | Where-Object {{ $_.name -match '\\.zip$' }} | Select-Object -First 1; \
+         @{{ tag=[string]$r.tag_name; url=[string]$r.html_url; notes=[string]$r.body; published=[string]$r.published_at; asset_url=[string]$zip.browser_download_url; asset_name=[string]$zip.name }} | ConvertTo-Json -Compress"
     );
     let out = run_ps(&script)?;
     let mut v: Value = serde_json::from_str(&out).map_err(|e| format!("parse error: {e}"))?;
@@ -1408,6 +1463,70 @@ fn check_github_update() -> Result<Value, String> {
     Ok(v)
 }
 
+fn install_launcher_update(_p: &Paths, asset_url: &str) -> Result<Value, String> {
+    if is_runner_busy() {
+        return Err("Close the runner before updating the launcher.".to_string());
+    }
+    let expected_prefix = format!("https://github.com/{REPO_SLUG}/releases/download/");
+    if !asset_url.starts_with(&expected_prefix)
+        || !asset_url.to_ascii_lowercase().ends_with(".zip")
+        || asset_url.contains('\'')
+    {
+        return Err("Invalid update URL.".to_string());
+    }
+    let exe = std::env::current_exe().map_err(|e| format!("current_exe failed: {e}"))?;
+    let exe_s = exe.to_string_lossy().replace('\'', "''");
+    let pid = std::process::id();
+    let stage_script = format!(
+        "$ErrorActionPreference='Stop'; \
+         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
+         $tmp=Join-Path $env:TEMP ('vice8-upd-{pid}-' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
+         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
+         try {{ \
+           $zip=Join-Path $tmp 'release.zip'; \
+           & \"$env:SystemRoot\\System32\\curl.exe\" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 180 --output $zip '{asset_url}'; \
+           if ($LASTEXITCODE) {{ throw 'Download failed.' }}; \
+           $ex=Join-Path $tmp 'ex'; \
+           Expand-Archive -LiteralPath $zip -DestinationPath $ex -Force; \
+           $newExe=Get-ChildItem -LiteralPath $ex -Recurse -File -Filter 'vice8-launcher.exe' | Select-Object -First 1; \
+           if (-not $newExe) {{ throw 'vice8-launcher.exe not found in release archive.' }}; \
+           if ($newExe.Length -lt 512000) {{ throw 'Downloaded launcher binary is unexpectedly small.' }}; \
+           $fs=[IO.File]::OpenRead($newExe.FullName); \
+           try {{ $b=New-Object byte[] 2; [void]$fs.Read($b,0,2) }} finally {{ $fs.Dispose() }}; \
+           if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) {{ throw 'Downloaded file is not a valid Windows executable.' }}; \
+           $staged=Join-Path $tmp 'staged.exe'; \
+           Copy-Item -LiteralPath $newExe.FullName -Destination $staged -Force; \
+           $staged \
+         }} catch {{ \
+           Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; \
+           throw \
+         }}"
+    );
+    let staged_exe = run_ps(&stage_script)?;
+    if staged_exe.is_empty() || !Path::new(&staged_exe).is_file() {
+        return Err("Failed to stage launcher update.".to_string());
+    }
+    let staged_s = staged_exe.replace('\'', "''");
+    let apply_script = format!(
+        "$ErrorActionPreference='SilentlyContinue'; \
+         $target='{exe_s}'; $staged='{staged_s}'; $tmp=Split-Path -Parent $staged; \
+         Wait-Process -Id {pid} -Timeout 15; \
+         Start-Sleep -Milliseconds 300; \
+         for ($i=0; $i -lt 20; $i++) {{ \
+           try {{ Copy-Item -LiteralPath $staged -Destination $target -Force; break }} catch {{ Start-Sleep -Milliseconds 250 }} \
+         }}; \
+         Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target); \
+         Start-Sleep -Milliseconds 500; \
+         Remove-Item -LiteralPath $tmp -Recurse -Force"
+    );
+    Command::new("powershell.exe")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &apply_script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+        .map_err(|e| format!("updater spawn failed: {e}"))?;
+    Ok(json!({ "updating": true }))
+}
+
 fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
     if is_runner_busy() {
         return Err("Runner is already running.".to_string());
@@ -1416,15 +1535,16 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
     if !p.launch_ps1.is_file() || !p.vice8.join("bin/vice8.exe").is_file() {
         return Err("Missing VICE8 runner or launch script.".into());
     }
-    if !p.game_exe.is_file() || !p.vice8.join("game-dir.txt").is_file() || !p.opt_ini.is_file() {
-        return Err("Run setup.cmd in the extracted VICE8 folder first.".into());
-    }
-    for file in ["D3D12/D3D12Core.dll","D3D12/d3d12SDKLayers.dll","SDL3.dll","fsr/amd_fidelityfx_loader_dx12.dll","fsr/amd_fidelityfx_framegeneration_dx12.dll","fsr/amd_fidelityfx_upscaler_dx12.dll"] {
-        if !p.vice8.join("bin").join(file).is_file() {
-            return Err(format!("Missing {file}. Run setup.cmd to install runtime files."));
+    if !Paths::detect().game_exe.is_file() || !p.vice8.join("game-dir.txt").is_file() || !p.opt_ini.is_file() {
+        let file=p.dev.join("setup.ps1").to_string_lossy().replace('\'',"''");
+        run_ps(&format!("& '{file}' -Launcher"))?;
+        if !Paths::detect().game_exe.is_file() || !p.opt_ini.is_file() {
+            return Err("Select the game executable first.".into());
         }
     }
+    ensure_runtime(p)?;
     let mut cmd = Command::new("powershell.exe");
+    cmd.env_remove("PSModulePath");
     cmd.args([
         "-NoProfile",
         "-ExecutionPolicy",
@@ -1459,12 +1579,52 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
     Ok(json!({ "started": true, "warm": warm }))
 }
 
+fn pick_game_dir(p: &Paths) -> Result<Value, String> {
+    let pick_script = "Add-Type -AssemblyName System.Windows.Forms; \
+        $d=New-Object System.Windows.Forms.OpenFileDialog; \
+        $d.Filter='Game executable|game_scarlett_master.exe'; \
+        $d.Title='Select GTA VI game_scarlett_master.exe'; \
+        if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.FileName }";
+    let picked = Command::new("powershell.exe")
+        .args(["-NoProfile", "-STA", "-Command", pick_script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output()
+        .map_err(|e| format!("dialog failed: {e}"))?;
+    let exe_str = String::from_utf8_lossy(&picked.stdout).trim().to_string();
+    if exe_str.is_empty() {
+        return Ok(json!({ "cancelled": true }));
+    }
+    let exe_path = PathBuf::from(&exe_str);
+    let fname = exe_path
+        .file_name()
+        .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    if fname != "game_scarlett_master.exe" || !exe_path.is_file() {
+        return Err("Selected file must be an existing game_scarlett_master.exe.".to_string());
+    }
+    let dir = exe_path
+        .parent()
+        .ok_or_else(|| "Invalid game folder.".to_string())?;
+    let dir_str = dir.to_string_lossy().to_string();
+    fs::create_dir_all(&p.vice8).map_err(|e| format!("create dir failed: {e}"))?;
+    fs::write(p.vice8.join("game-dir.txt"), &dir_str)
+        .map_err(|e| format!("write game-dir.txt failed: {e}"))?;
+    Ok(json!({
+        "ok": true,
+        "game_dir": dir_str,
+        "state": get_state_json(p),
+        "pc_check": pc_check_json(p),
+    }))
+}
+
 fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
     static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = match cmd {
         "save_settings"
         | "restore_settings"
         | "launch_game"
+        | "repair_runtime"
+        | "install_launcher_update"
         | "warm_shaders"
         | "create_save_backup"
         | "restore_save_backup"
@@ -1490,7 +1650,13 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
             let path = data["path"].as_str().ok_or("missing path")?;
             get_run_metrics(p, path)
         }
+        "repair_runtime" => {
+            if is_runner_busy(){return Err("Close the runner first".into())}
+            ensure_runtime(p)?;
+            Ok(json!(true))
+        }
         "pc_check" => Ok(pc_check_json(p)),
+        "pick_game_dir" => pick_game_dir(p),
         "list_mods" => Ok(list_mods_json(p)),
         "list_saves" => Ok(list_saves_json(p)),
         "create_save_backup" => {
@@ -1531,6 +1697,10 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
             Ok(list_mods_json(p))
         }
         "check_update" => check_github_update(),
+        "install_launcher_update" => {
+            let asset_url = data["asset_url"].as_str().ok_or("missing asset_url")?;
+            install_launcher_update(p, asset_url)
+        }
         "set_theme" => {
             let t = data["theme"].as_str().unwrap_or("vice");
             fs::write(&p.theme_file, t).map_err(|e| e.to_string())?;
@@ -1542,7 +1712,7 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
             Ok(json!({ "lang": l }))
         }
         "clean_vram" => {
-            Command::new("powershell.exe")
+            Command::new("powershell.exe").env_remove("PSModulePath")
                 .args([
                     "-NoProfile",
                     "-STA",
@@ -1613,6 +1783,14 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
 fn main() {
     let paths = Arc::new(Paths::detect());
 
+    if std::env::args().any(|a| a == "--repair-runtime") {
+        if let Err(e)=handle_ipc(&paths,"repair_runtime",&json!({})) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        println!("Runtime verified");
+        return;
+    }
     // Headless self-check mode for automated verification
     if std::env::args().any(|a| a == "--self-check") {
         let report = json!({

@@ -3,6 +3,14 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.2.3]
+
+- Verify and provision the runtime on Play, warm-up and manual repair. Keep mismatched files intact.
+- Check CPU topology, aggregated page files, adapter memory, runtime files, shader status and FG compatibility.
+- Show base FPS, estimated FG rates, 0.1% low and the worst frame in the compact HUD. Share the partial-selection algorithm with the detailed view.
+- Add an in-launcher game folder picker (`vice8\game-dir.txt`) on Home (when game executable is missing) and in PC Check.
+- Add one-click automatic launcher self-update from the latest GitHub release archive (downloads, validates PE header, replaces the launcher binary, and restarts without touching the runner, saves, cache, or mods).
+
 ## [1.2.2] - 2026-12-20
 
 - Ship a baseline Windows x86-64 runner and launcher together, with an RDNA 2 profile. Drop the fixed worker override.

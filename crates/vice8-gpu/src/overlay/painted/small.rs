@@ -21,19 +21,21 @@ pub(super) fn scale(height: u32) -> f32 {
 pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     let k = scale(height) * panels::scale();
     // (text, whether it is a figure, colour); a label that names the figure after it starts a group.
-    let mut parts: Vec<(String, bool, [u8; 3])> = vec![(format!("{:.0}", s.fps), true, S_TEXT), ("fps".into(), false, S_LABEL)];
+    let mut parts: Vec<(String, bool, [u8; 3])> = vec![(format!("{:.0}", s.fps), true, if s.fps < 30.0 { S_ACCENT } else { S_TEXT }), ("base fps".into(), false, S_LABEL)];
     let mut group = |parts: &mut Vec<(String, bool, [u8; 3])>, label: &str, figure: String, colour: [u8; 3]| {
         parts.push((label.to_owned(), false, S_LABEL));
         parts.push((figure, true, colour));
     };
     if s.generation.0 > 1 {
-        group(&mut parts, "FG", format!("{:.0}", s.screen_fps), S_ACCENT);
+        group(&mut parts, if s.estimated { "FG~" } else { "FG" }, format!("{:.0}", s.screen_fps), S_ACCENT);
     }
     if panels::shows(Part::SmallDetail) {
         parts.push((format!("{:.1}", s.frame_ms), true, S_TEXT));
         parts.push(("ms".into(), false, S_LABEL));
         if s.counted {
             group(&mut parts, "1%", format!("{:.0}", s.low1_fps), S_TEXT);
+            group(&mut parts, "0.1%", format!("{:.0}", s.tail.0), S_TEXT);
+            group(&mut parts, "MAX", format!("{:.1} ms", s.tail.1), S_TEXT);
         }
     }
     if let Some(busy) = s.busy {
@@ -43,7 +45,7 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
         group(&mut parts, "VRAM", format!("{used:.1}/{budget:.0} GB"), S_TEXT);
     }
     group(&mut parts, "RAM", format!("{:.1} GB", s.ram), S_TEXT);
-    const GROUPS: [&str; 5] = ["FG", "1%", "GPU", "VRAM", "RAM"];
+    const GROUPS: [&str; 8] = ["FG", "FG~", "1%", "0.1%", "MAX", "GPU", "VRAM", "RAM"];
     let size = 11.0;
     let pad = 9.0;
     let gaps: Vec<f32> = parts

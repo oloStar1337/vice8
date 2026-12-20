@@ -110,6 +110,8 @@ impl Recorder {
             fps: title,
             frame_ms: if title > 0.0 { 1000.0 / title } else { 0.0 },
             low1_fps: lows.map_or(0.0, |[ms, _, _]| 1000.0 / f64::from(ms)),
+            tail: lows.map_or((0.0, 0.0), |[_, ms, max]| (1000.0 / f64::from(ms.max(0.001)), max)),
+            estimated: streamline || amd,
             generation: (times, amd),
             // (Through Streamline and AMD's swap chain our presents are the
             // title's: the generated ones are their own.)
@@ -285,7 +287,7 @@ mod tests {
             let s = Snapshot {
                 fps: 60.0,
                 frame_ms: 16.7,
-                low1_fps: 56.0,
+                low1_fps: 56.0, tail: (40.0, 32.0), estimated: true,
                 generation: (2, false),
                 screen_fps: 120.0,
                 counted: true,

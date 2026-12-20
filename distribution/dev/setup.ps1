@@ -1,6 +1,7 @@
-﻿param([string]$GameDirectory)
+﻿param([string]$GameDirectory,[switch]$RuntimeOnly,[switch]$ReportOnly,[switch]$Launcher)
 $ErrorActionPreference='Stop'
 $vice=Join-Path (Split-Path -Parent $PSScriptRoot) 'vice8'
+if (!$RuntimeOnly -and !$ReportOnly) {
 if (!$GameDirectory) {
     Add-Type -AssemblyName System.Windows.Forms
     $dialog=New-Object Windows.Forms.OpenFileDialog
@@ -9,6 +10,7 @@ if (!$GameDirectory) {
     $GameDirectory=Split-Path -Parent $dialog.FileName
 }
 if (!(Test-Path -LiteralPath (Join-Path $GameDirectory 'game_scarlett_master.exe') -PathType Leaf)) {throw 'Invalid game folder'}
+}
 $runner=Join-Path $vice 'bin\vice8.exe'
 $bin=Split-Path -Parent $runner
 $build=Get-Content -LiteralPath (Join-Path $vice 'BUILD.txt') -Raw
@@ -33,13 +35,24 @@ $files=[ordered]@{
   'fsr\amd_fidelityfx_upscaler_dx12.dll'='AAD4FCCCCB29084A655F9A4F9F613BD22C8C03FB4A0F8840148CC6543B4CCACE'
 }
 $missing=@()
+$invalid=@()
 foreach ($rel in $files.Keys) {
     $target=Join-Path $bin $rel
-    if (Test-Path -LiteralPath $target) {Confirm-Checksum $target $files[$rel]}
+    if (Test-Path -LiteralPath $target) {
+        if ((Get-FileHash -LiteralPath $target).Hash -ne $files[$rel]) { $invalid+=$rel }
+    }
     else {$missing+=$rel}
 }
+if ($ReportOnly) {
+    $vc=@('vcruntime140.dll','msvcp140.dll','vcruntime140_1.dll') | Where-Object {
+        !(Test-Path -LiteralPath (Join-Path $bin $_)) -and !(Test-Path -LiteralPath (Join-Path "$env:SystemRoot\System32" $_))
+    }
+    @{missing=$missing;invalid=$invalid;total=$files.Count;vc=@($vc)} | ConvertTo-Json -Compress
+    return
+}
+if ($invalid.Count) { throw "Checksum mismatch. Existing files preserved: $($invalid -join ', ')" }
 if ($missing.Count) {
-    if ((Read-Host 'Download missing Microsoft D3D12, SDL3 and AMD FidelityFX runtime files from upstream? [y/N]') -ne 'y') { throw 'Setup cancelled. See README for offline installation.' }
+    if (!$Launcher -and (Read-Host 'Download missing Microsoft D3D12, SDL3 and AMD FidelityFX runtime files from upstream? [y/N]') -ne 'y') { throw 'Setup cancelled. See README for offline installation.' }
     $temp=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
     New-Item -ItemType Directory -Path $temp | Out-Null
     try {
@@ -67,12 +80,18 @@ if ($missing.Count) {
         foreach ($rel in $missing) {
             $target=Join-Path $bin $rel
             [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
-            [IO.File]::Copy((Join-Path $temp (Split-Path -Leaf $rel)),$target)
+            $pending="$target.$([guid]::NewGuid()).tmp"
+            try {
+                [IO.File]::Copy((Join-Path $temp (Split-Path -Leaf $rel)),$pending)
+                Confirm-Checksum $pending $files[$rel]
+                [IO.File]::Move($pending,$target)
+            } finally { Remove-Item -LiteralPath $pending -ErrorAction SilentlyContinue }
         }
     } finally {
         if ((Split-Path -Parent $temp).TrimEnd('\') -eq ([IO.Path]::GetTempPath()).TrimEnd('\')) { Remove-Item -LiteralPath $temp -Recurse -Force }
     }
 }
+if ($RuntimeOnly) {return}
 $options=Join-Path $PSScriptRoot 'dev-options-4.7.ini'
 if (!(Test-Path -LiteralPath $options)) { [IO.File]::Copy((Join-Path $PSScriptRoot 'options-default.ini'),$options) }
 [IO.File]::WriteAllText((Join-Path $vice 'game-dir.txt'),(Resolve-Path -LiteralPath $GameDirectory).Path)

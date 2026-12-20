@@ -8,6 +8,8 @@ pub(super) struct Snapshot {
     pub(super) fps: f64,
     pub(super) frame_ms: f64,
     pub(super) low1_fps: f64,
+    pub(super) tail: (f64, f32),
+    pub(super) estimated: bool,
     /// Frame generation: frames shown for each of the title's (0: off), and whether it is AMD's.
     pub(super) generation: (u32, bool),
     /// The frames a second the screen shows (generated ones included).

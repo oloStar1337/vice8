@@ -326,6 +326,7 @@
   .diag-icon.ok { background: rgba(56, 228, 198, 0.14); color: var(--good); border: 1px solid rgba(56, 228, 198, 0.35); }
   .diag-icon.warn { background: rgba(255, 177, 122, 0.14); color: var(--warn); border: 1px solid rgba(255, 177, 122, 0.35); }
   .diag-body h3 { font-size: 13.5px; font-weight: 700; color: #fff; margin-bottom: 3px; }
+  .diag-body { min-width:0; overflow-wrap:anywhere }
   .diag-body p { font-size: 12px; color: var(--muted); }
 
   /* Mods list */
@@ -566,7 +567,7 @@
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.2</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.2.3</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -591,6 +592,7 @@
           <div class="hero-actions">
             <button class="btn btn-primary btn-play" id="btnPlay">▶ &nbsp; <span data-i18n="play">ИГРАТЬ</span></button>
             <button class="btn btn-glass" id="btnWarm" data-i18n="warm">Прогреть кэш</button>
+            <button class="btn btn-glass" id="btnPickGameHero" style="display:none" data-i18n="pick_game">Указать папку игры</button>
           </div>
         </div>
       </div>
@@ -708,7 +710,11 @@
           <h2 data-i18n="diag_title">Диагностика системы</h2>
           <p data-i18n="diag_note">Автоматическая проверка железа, кэша шейдеров, файла подкачки и настроек RDNA 2.</p>
         </div>
-        <button class="btn" id="btnRecheck" data-i18n="recheck">Обновить проверку</button>
+        <div class="pill-group">
+          <button class="btn" id="btnPickGameDiag" data-i18n="pick_game_short">Папка игры</button>
+          <button class="btn" id="btnRepair" data-i18n="repair">Докачать DLL</button>
+          <button class="btn" id="btnRecheck" data-i18n="recheck">Обновить проверку</button>
+        </div>
       </div>
       <div class="diag-grid" id="diagGrid"></div>
     </section>
@@ -806,7 +812,8 @@
     <pre id="updModalNotes"></pre>
     <div class="modal-actions">
       <button class="btn" id="updClose" data-i18n="close">Закрыть</button>
-      <button class="btn btn-primary" id="updOpen" data-i18n="open_release">Открыть релиз</button>
+      <button class="btn" id="updOpen" data-i18n="open_release">GitHub ↗</button>
+      <button class="btn btn-primary" id="updInstall" data-i18n="install_upd">Установить</button>
     </div>
   </div>
 </div>
@@ -838,16 +845,16 @@ const I18N = {
     settings_note: "Перед сохранением создаётся резервная копия. Тема синхронизируется с оверлеем F9/F10.",
     advisor: "Советник", gpu_prof: "Профилирование GPU", reset_keep: "FSR 2x · без повтора при сбросе",
     reset: "Сбросить правки", restore: "Вернуть прошлые", save: "Сохранить настройки",
-    diag_title: "Диагностика системы", diag_note: "Автоматическая проверка железа, кэша шейдеров, файла подкачки и настроек RDNA 2.",
+    repair: "Докачать DLL", pick_game: "Указать папку игры", pick_game_short: "Папка игры", game_dir_saved: "Папка игры сохранена:", diag_title: "Диагностика системы", diag_note: "Автоматическая проверка железа, кэша шейдеров, файла подкачки и настроек RDNA 2.",
     recheck: "Обновить проверку", tele_title: "Журнал заездов", open_folder: "Открыть папку",
     k_native: "Нативный FPS", k_shown: "Вывод FPS", k_p99: "P99 окон, мс", k_vram: "Пик VRAM, МиБ",
     chart_title: "Нативный FPS / активные окна", run_files: "Файлы заезда", rescan: "Обновить журнал",
-    close: "Закрыть", open_release: "Открыть релиз", limit: "Лимит", saved: "Настройки сохранены!",
+    close: "Закрыть", open_release: "GitHub ↗", install_upd: "Установить", installing_upd: "Загрузка обновления…", limit: "Лимит", saved: "Настройки сохранены!",
     restored: "Прошлый профиль восстановлен.", launching: "Запуск VICE8…", warming: "Прогрев шейдеров…",
     free: "Свободно", used: "Занято", headroom: "Запас", need: "Не хватает", unit: "МиБ",
     up_to_date: "Актуально", checking: "Проверка GitHub…", upd_avail: "Доступна", no_net: "Нет связи с GitHub",
     adv: ["Авто · предупреждения", "Всегда показывать", "Тихо · только отчёт", "Выключен"],
-    diag_names: { gpu: "Видеокарта и VRAM", ram: "ОЗУ и файл подкачки", cache: "Кэш шейдеров и пайплайнов", disk: "Свободное место на диске", rdna2: "Безопасный профиль RDNA 2", game: "Файлы игры" },
+    diag_names: { cpu:"Процессор",runtime:"Библиотеки", gpu: "Видеокарта и VRAM", ram: "ОЗУ и файл подкачки", cache: "Кэш шейдеров и пайплайнов", disk: "Свободное место на диске", rdna2: "Безопасный профиль RDNA 2", game: "Файлы игры" },
     mods_title: "Моды", mods_note: "Автозагрузка .asi и .dll из папки vice8\\mods\\", mods_enable: "Включить моды",
     mods_empty: "В папке vice8\\mods\\ пока нет модов. Положите сюда файлы .asi или .dll или откройте «Браузер модов».",
     mods_tab_installed: "Установленные", mods_tab_browser: "Браузер модов",
@@ -871,16 +878,16 @@ const I18N = {
     settings_note: "A backup is created before saving. Theme syncs live to the in-game F9/F10 overlay.",
     advisor: "Advisor", gpu_prof: "GPU profiling", reset_keep: "FSR 2x · no repeat on reset",
     reset: "Reset changes", restore: "Restore previous", save: "Save settings",
-    diag_title: "PC Check", diag_note: "Live health check for GPU, RAM/pagefile, shader cache, disk space, and RDNA 2 safety.",
+    repair: "Get missing DLLs", pick_game: "Select game folder", pick_game_short: "Game folder", game_dir_saved: "Game folder saved:", diag_title: "PC Check", diag_note: "Live health check for GPU, RAM/pagefile, shader cache, disk space, and RDNA 2 safety.",
     recheck: "Re-check", tele_title: "Run History", open_folder: "Open folder",
     k_native: "Native FPS", k_shown: "Presented FPS", k_p99: "Window P99, ms", k_vram: "Peak VRAM, MiB",
     chart_title: "Native FPS / active windows", run_files: "Run files", rescan: "Refresh list",
-    close: "Close", open_release: "Open release", limit: "Limit", saved: "Settings saved!",
+    close: "Close", open_release: "GitHub ↗", install_upd: "Install update", installing_upd: "Downloading update…", limit: "Limit", saved: "Settings saved!",
     restored: "Previous profile restored.", launching: "Launching VICE8…", warming: "Pre-warming shaders…",
     free: "Free", used: "Used", headroom: "Headroom", need: "Need", unit: "MiB",
     up_to_date: "Up to date", checking: "Checking GitHub…", upd_avail: "Update:", no_net: "GitHub unreachable",
     adv: ["Auto · warnings only", "Always show", "Silent · report only", "Off"],
-    diag_names: { gpu: "GPU & VRAM", ram: "RAM & Pagefile", cache: "Shader & Pipeline Cache", disk: "Disk Space", rdna2: "RDNA 2 Safety Profile", game: "Game Files" },
+    diag_names: { cpu:"CPU",runtime:"Runtime libraries", gpu: "GPU & VRAM", ram: "RAM & Pagefile", cache: "Shader & Pipeline Cache", disk: "Disk Space", rdna2: "RDNA 2 Safety Profile", game: "Game Files" },
     mods_title: "Mods", mods_note: "Auto-load .asi and .dll plugins from vice8\\mods\\", mods_enable: "Enable mods",
     mods_empty: "No mods found in vice8\\mods\\ yet. Drop .asi or .dll files there or open the Mod Browser.",
     mods_tab_installed: "Installed", mods_tab_browser: "Mod Browser",
@@ -1004,8 +1011,8 @@ function renderVram(v) {
   const bar = document.getElementById("vramBar");
   bar.style.width = `${pct.toFixed(1)}%`;
   bar.classList.toggle("warn", v.peak > 0 && free < v.peak);
-  document.getElementById("btnPlay").disabled = !!v.busy;
-  document.getElementById("btnWarm").disabled = !!v.busy;
+  document.getElementById("btnPlay").disabled = !!v.busy || preparing;
+  document.getElementById("btnWarm").disabled = !!v.busy || preparing;
 }
 
 async function refreshVram() {
@@ -1309,11 +1316,15 @@ async function loadDiag() {
       <div class="diag-icon ${it.ok ? "ok" : "warn"}">${it.ok ? "✓" : "!"}</div>
       <div class="diag-body">
         <h3>${names[it.id] || it.id}</h3>
-        <p>${it.val}</p>
+        <p>${escHtml(String(it.val))}</p>
+        ${it.id==="runtime" && String(it.val).includes("Install Visual") ? '<button class="btn" id="vcDownload">Visual C++ x64 ↗</button>' : ''}
       </div>
     </div>`).join("");
 }
 
+document.getElementById("diagGrid").addEventListener("click", e=>{
+  if(e.target.id==="vcDownload") call("open_url",{url:"https://aka.ms/vs/17/release/vc_redist.x64.exe"});
+});
 async function loadRuns() {
   const list = await call("list_runs");
   const box = document.getElementById("runsList");
@@ -1466,26 +1477,61 @@ document.getElementById("btnRestore").onclick = async () => {
     toast(I18N[state.lang].restored);
   } catch (e) { toast(String(e)); }
 };
-document.getElementById("btnPlay").onclick = async () => {
+let preparing = false;
+async function prepare(cmd, data={}) {
+  if(preparing) return;
+  preparing=true;
+  const buttons=["btnRepair","btnPlay","btnWarm"].map(id=>document.getElementById(id));
+  buttons.forEach(b=>b.disabled=true);
+  const el=document.getElementById("toast");
+  clearTimeout(window.__tt);
+  el.textContent=state.lang==="ru"?"Проверяю DLL и загружаю недостающие…":"Checking DLLs and downloading missing files…";
+  el.classList.add("show");
   try {
-    await call("launch_game", {
-      advisor: document.getElementById("advisorSel").value,
-      gpu_profile: document.getElementById("chkGpuProfile").checked,
-      fsr_reset_keep: document.getElementById("chkResetKeep").checked
-    });
-    toast(I18N[state.lang].launching);
-    setTimeout(refreshVram, 1500);
-  } catch (e) { toast(String(e)); }
-};
-document.getElementById("btnWarm").onclick = async () => {
+    await call(cmd,data);
+    if(cmd==="repair_runtime"){
+      await loadDiag();
+      toast(state.lang==="ru"?"Библиотеки проверены":"Runtime files verified");
+    } else toast(cmd==="warm_shaders"?I18N[state.lang].warming:I18N[state.lang].launching);
+  } catch(e) {
+    toast(String(e).slice(0,320));
+    clearTimeout(window.__tt);
+    window.__tt=setTimeout(()=>el.classList.remove("show"),10000);
+  } finally {
+    preparing=false;
+    buttons.forEach(b=>b.disabled=false);
+    setTimeout(refreshVram,1200);
+  }
+}
+function updateGameDirUi(gameOk) {
+  const heroBtn = document.getElementById("btnPickGameHero");
+  if (heroBtn) heroBtn.style.display = gameOk ? "none" : "inline-flex";
+}
+async function pickGameDir() {
   try {
-    await call("warm_shaders", {});
-    toast(I18N[state.lang].warming);
-    setTimeout(refreshVram, 1500);
+    const res = await call("pick_game_dir");
+    if (res && res.ok) {
+      state.settings = (res.state && res.state.settings) || state.settings;
+      state.game_ok = !!(res.state && res.state.game_ok);
+      updateGameDirUi(state.game_ok);
+      if (document.getElementById("page-diag").classList.contains("active")) loadDiag();
+      toast(`${I18N[state.lang].game_dir_saved} ${res.game_dir}`);
+    }
   } catch (e) { toast(String(e)); }
-};
+}
+document.getElementById("btnPickGameHero").onclick = pickGameDir;
+document.getElementById("btnPickGameDiag").onclick = pickGameDir;
+
+document.getElementById("btnRepair").onclick=()=>prepare("repair_runtime");
+document.getElementById("btnPlay").onclick=()=>prepare("launch_game",{
+  advisor:document.getElementById("advisorSel").value,
+  gpu_profile:document.getElementById("chkGpuProfile").checked,
+  fsr_reset_keep:document.getElementById("chkResetKeep").checked
+});
+document.getElementById("btnWarm").onclick=()=>prepare("warm_shaders");
 
 // Updater
+let releaseAssetUrl = "";
 document.getElementById("btnUpdate").onclick = async () => {
   const el = document.getElementById("updState");
   const t = I18N[state.lang];
@@ -1496,6 +1542,9 @@ document.getElementById("btnUpdate").onclick = async () => {
       el.className = "upd-state ok"; el.textContent = `${t.up_to_date} · v${r.current}`;
     } else {
       releaseUrl = r.url;
+      releaseAssetUrl = r.asset_url || "";
+      document.getElementById("updInstall").style.display = releaseAssetUrl ? "inline-flex" : "none";
+      document.getElementById("updInstall").disabled = false;
       el.className = "upd-state new"; el.textContent = `${t.upd_avail} ${r.tag}`;
       document.getElementById("updModalTitle").textContent = `VICE8 ${r.tag}`;
       document.getElementById("updModalNotes").textContent = r.notes || "";
@@ -1503,6 +1552,23 @@ document.getElementById("btnUpdate").onclick = async () => {
     }
   } catch {
     el.className = "upd-state"; el.textContent = t.no_net;
+  }
+};
+document.getElementById("updInstall").onclick = async () => {
+  if (!releaseAssetUrl) return;
+  const btn = document.getElementById("updInstall");
+  const t = I18N[state.lang];
+  btn.disabled = true;
+  toast(t.installing_upd);
+  try {
+    const res = await call("install_launcher_update", { asset_url: releaseAssetUrl });
+    if (res && res.updating) {
+      document.getElementById("updModal").classList.remove("open");
+      setTimeout(() => call("win_close"), 250);
+    }
+  } catch (e) {
+    btn.disabled = false;
+    toast(String(e));
   }
 };
 document.getElementById("updClose").onclick = () => document.getElementById("updModal").classList.remove("open");
@@ -1516,6 +1582,8 @@ document.getElementById("updOpen").onclick = () => {
   try {
     const st = await call("get_state");
     state.settings = st.settings || {};
+    state.game_ok = !!st.game_ok;
+    updateGameDirUi(state.game_ok);
     document.getElementById("verText").textContent = `v${st.version}`;
     document.getElementById("btnRestore").disabled = !st.has_backup;
     applyTheme(st.theme || "vice");
