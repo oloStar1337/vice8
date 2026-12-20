@@ -163,8 +163,9 @@ fn paint_loop(from: Receiver<Snapshot>) {
             continue;
         }
         let mut canvas = small::paint(&s, s.height);
-        // The launcher's dark ground under it, whatever colour the menu's panels have.
-        ground(&mut canvas.px, paint::S_GROUND, 0.86);
+        // VICE8 rounded capsule with left gradient accent bar and subtle glass border.
+        let k = small::scale(s.height) * super::panels::scale();
+        draw_vice8_capsule(&mut canvas.px, canvas.w, canvas.h, paint::theme(), k);
         let strip = Arc::new((canvas.w, canvas.h, straight(&canvas.px)));
         // Under the record's lock, which a change of size takes: a picture made as the panel is
         // hidden is not shown after.
@@ -175,7 +176,70 @@ fn paint_loop(from: Receiver<Snapshot>) {
     }
 }
 
+/// VICE8 rounded translucent dark capsule behind premultiplied text:
+/// rounded corners (`6 * k`), 3px left gradient accent bar, and subtle 1px glass border.
+fn draw_vice8_capsule(px: &mut [u8], w: u32, h: u32, theme: &paint::ThemePalette, k: f32) {
+    let fw = w as f32;
+    let fh = h as f32;
+    let radius = (6.0 * k).min(fh * 0.5).max(2.0);
+    let bar_w = (3.0 * k).max(2.0);
+    let border_w = (1.0 * k).max(1.0);
+    let half_w = fw * 0.5;
+    let half_h = fh * 0.5;
+    for y in 0..h {
+        let fy = y as f32 + 0.5;
+        let gy = (y as f32 / fh.max(1.0)).clamp(0.0, 1.0);
+        let acc = [
+            f32::from(theme.accent[0]) * (1.0 - gy) + f32::from(theme.accent2[0]) * gy,
+            f32::from(theme.accent[1]) * (1.0 - gy) + f32::from(theme.accent2[1]) * gy,
+            f32::from(theme.accent[2]) * (1.0 - gy) + f32::from(theme.accent2[2]) * gy,
+        ];
+        for x in 0..w {
+            let fx = x as f32 + 0.5;
+            // Signed distance to rounded rectangle.
+            let qx = (fx - half_w).abs() - (half_w - radius);
+            let qy = (fy - half_h).abs() - (half_h - radius);
+            let out_dist = (qx.max(0.0) * qx.max(0.0) + qy.max(0.0) * qy.max(0.0)).sqrt();
+            let in_dist = qx.max(qy).min(0.0);
+            let sd = out_dist + in_dist - radius;
+            let cov = (0.5 - sd).clamp(0.0, 1.0);
+            let i = ((y * w + x) * 4) as usize;
+            let p = &mut px[i..i + 4];
+            if cov <= 0.0 {
+                p.copy_from_slice(&[0, 0, 0, 0]);
+                continue;
+            }
+            let (mut bg_r, mut bg_g, mut bg_b, mut bg_a) = (theme.ground[0], theme.ground[1], theme.ground[2], 0.88f32);
+            // Subtle 1px glass border near the edge.
+            if sd > -border_w {
+                let ba = 0.14f32;
+                bg_r = bg_r * (1.0 - ba) + 255.0 * ba;
+                bg_g = bg_g * (1.0 - ba) + 255.0 * ba;
+                bg_b = bg_b * (1.0 - ba) + 255.0 * ba;
+                bg_a = (bg_a + ba * (1.0 - bg_a)).min(1.0);
+            }
+            // Left gradient accent bar.
+            if fx < bar_w {
+                let bar_cov = (bar_w - fx).clamp(0.0, 1.0);
+                bg_r = bg_r * (1.0 - bar_cov) + acc[0] * bar_cov;
+                bg_g = bg_g * (1.0 - bar_cov) + acc[1] * bar_cov;
+                bg_b = bg_b * (1.0 - bar_cov) + acc[2] * bar_cov;
+                bg_a = bg_a * (1.0 - bar_cov) + 0.96 * bar_cov;
+            }
+            bg_a *= cov;
+            // Composite premultiplied foreground text OVER premultiplied capsule background.
+            let fg_a = f32::from(p[3]) / 255.0;
+            let under = bg_a * (1.0 - fg_a);
+            p[0] = (f32::from(p[0]) + bg_r * under).round().min(255.0) as u8;
+            p[1] = (f32::from(p[1]) + bg_g * under).round().min(255.0) as u8;
+            p[2] = (f32::from(p[2]) + bg_b * under).round().min(255.0) as u8;
+            p[3] = ((fg_a + under) * 255.0).round().min(255.0) as u8;
+        }
+    }
+}
+
 /// One colour under a premultiplied picture, at `strength` (0 to 1).
+#[allow(dead_code)]
 fn ground(px: &mut [u8], colour: [f32; 3], strength: f32) {
     for p in px.chunks_exact_mut(4) {
         let a = f32::from(p[3]) / 255.0;

@@ -265,10 +265,6 @@ fn cmd_set(raw_key: &str, value: &str, persist: bool, force: bool) -> String {
     let Some(idx) = s.opts.iter().position(|o| o.def.key == key) else {
         return err_json(&format!("unknown setting key `{raw_key}`"));
     };
-    if let Some((env_val, _)) = &s.opts[idx].env {
-        let var = s.opts[idx].def.env.unwrap_or("ENV");
-        return err_json(&format!("setting `{key}` is locked by {var}={env_val}"));
-    }
     let def = s.opts[idx].def;
     let Some(to): Option<Pick> = parse(def, value) else {
         let valid: Vec<&str> = std::iter::once("default")
@@ -279,6 +275,16 @@ fn cmd_set(raw_key: &str, value: &str, persist: bool, force: bool) -> String {
             valid.join(", ")
         ));
     };
+    if let Some((env_val, _)) = s.opts[idx].env.take() {
+        let var = def.env.unwrap_or("ENV");
+        tracing::info!(
+            key = def.key,
+            var,
+            env_val = %env_val,
+            new_value = %value,
+            "live bridge: overriding env lock"
+        );
+    }
 
     let was = s.opts[idx].text(s.opts[idx].wanted);
     s.opts[idx].wanted = to;

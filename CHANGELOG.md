@@ -3,6 +3,12 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2026-12-20
+
+- Redesign the **F9** performance HUD in VICE8 style: rounded translucent dark capsule, 3px left gradient accent bar, subtle 1px glass border, bold `VI` badge, and live 4-theme sync via `VICE8_OVERLAY_THEME` (`vice`, `obsidian`, `leonida`, `ocean`). All telemetry math preserved (`base fps`, `FG~`, `1%`, `0.1%`, `MAX`, `GPU`, `VRAM`, `RAM`).
+- Redesign the **F10** settings menu in VICE8 style: `VI VICE8` header with gradient underline, `Segoe UI` body font, 4-theme palette synced with the launcher, and a new compact first tab **`VICE8`** with quick live controls (`frame_rate`, `upscaler_mode`, `frame_generation`, `upscaler_sharpening`, `texture_detail`, `motion_blur`, `shadow_alpha_shadow_quality`, `shadow_grass_shadows`, `+perf_overlay`, `first_person`). All existing tabs remain available via `Q`/`E`.
+- Include live bridge env-lock override (`crates/vice8-hle/src/settings/bridge.rs`) in the public `x86-64` runner build so locked settings can be adjusted at runtime.
+
 ## [1.2.8] - 2026-12-20
 
 - Remove the `NAVIGATION` section label from the sidebar for a cleaner look.

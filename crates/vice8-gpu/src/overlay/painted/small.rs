@@ -4,7 +4,7 @@
 
 use super::super::panels::{self, Part};
 use super::canvas::{Align, Canvas};
-use super::paint::{S_ACCENT, S_LABEL, S_TEXT, Snapshot};
+use super::paint::{self, Snapshot};
 
 /// The reference's height: layouts are drawn for a screen of this many pixels and scaled to the
 /// screen's own.
@@ -15,39 +15,43 @@ pub(super) fn scale(height: u32) -> f32 {
     (height as f32 / REF_H).max(0.5)
 }
 
-/// The small panel: one small line in the launcher's look (Segoe UI, off-white figures after grey
-/// labels, its amber for the rate frame generation shows): the frame rate, then unless hidden the
-/// frame time and the 1 % low, then how busy the card is, its memory and the game's.
+/// The small panel in VICE8 style: rounded translucent capsule (drawn in `painted.rs`), `VI` badge,
+/// themed figures (green >= 30 fps, accent < 30 fps and FG), then frame time, lows, GPU, VRAM, RAM.
 pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
+    let t = paint::theme();
     let k = scale(height) * panels::scale();
     // (text, whether it is a figure, colour); a label that names the figure after it starts a group.
-    let mut parts: Vec<(String, bool, [u8; 3])> = vec![(format!("{:.0}", s.fps), true, if s.fps < 30.0 { S_ACCENT } else { S_TEXT }), ("base fps".into(), false, S_LABEL)];
+    let mut parts: Vec<(String, bool, [u8; 3])> = vec![
+        (format!("{:.0}", s.fps), true, if s.fps < 30.0 { t.accent } else { t.good }),
+        ("base fps".into(), false, t.label),
+    ];
     let mut group = |parts: &mut Vec<(String, bool, [u8; 3])>, label: &str, figure: String, colour: [u8; 3]| {
-        parts.push((label.to_owned(), false, S_LABEL));
+        parts.push((label.to_owned(), false, t.label));
         parts.push((figure, true, colour));
     };
     if s.generation.0 > 1 {
-        group(&mut parts, if s.estimated { "FG~" } else { "FG" }, format!("{:.0}", s.screen_fps), S_ACCENT);
+        group(&mut parts, if s.estimated { "FG~" } else { "FG" }, format!("{:.0}", s.screen_fps), t.accent);
     }
     if panels::shows(Part::SmallDetail) {
-        parts.push((format!("{:.1}", s.frame_ms), true, S_TEXT));
-        parts.push(("ms".into(), false, S_LABEL));
+        parts.push((format!("{:.1}", s.frame_ms), true, t.text));
+        parts.push(("ms".into(), false, t.label));
         if s.counted {
-            group(&mut parts, "1%", format!("{:.0}", s.low1_fps), S_TEXT);
-            group(&mut parts, "0.1%", format!("{:.0}", s.tail.0), S_TEXT);
-            group(&mut parts, "MAX", format!("{:.1} ms", s.tail.1), S_TEXT);
+            group(&mut parts, "1%", format!("{:.0}", s.low1_fps), t.text);
+            group(&mut parts, "0.1%", format!("{:.0}", s.tail.0), t.text);
+            group(&mut parts, "MAX", format!("{:.1} ms", s.tail.1), t.text);
         }
     }
     if let Some(busy) = s.busy {
-        group(&mut parts, "GPU", format!("{busy:.0}%"), S_TEXT);
+        group(&mut parts, "GPU", format!("{busy:.0}%"), t.text);
     }
     if let Some((used, budget)) = s.vram {
-        group(&mut parts, "VRAM", format!("{used:.1}/{budget:.0} GB"), S_TEXT);
+        group(&mut parts, "VRAM", format!("{used:.1}/{budget:.0} GB"), t.text);
     }
-    group(&mut parts, "RAM", format!("{:.1} GB", s.ram), S_TEXT);
+    group(&mut parts, "RAM", format!("{:.1} GB", s.ram), t.text);
     const GROUPS: [&str; 8] = ["FG", "FG~", "1%", "0.1%", "MAX", "GPU", "VRAM", "RAM"];
     let size = 11.0;
-    let pad = 9.0;
+    let pad_l = 13.0;
+    let pad_r = 10.0;
     let gaps: Vec<f32> = parts
         .iter()
         .enumerate()
@@ -62,18 +66,24 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
         })
         .collect();
     // Drawn on a wide picture first, then cut to what it took: the same room at both ends.
-    let h = (22.0 * k).ceil() as u32;
-    let mut c = Canvas::new((1100.0 * k).ceil() as u32, h);
+    let h = (26.0 * k).ceil() as u32;
+    let mut c = Canvas::new((1150.0 * k).ceil() as u32, h);
     c.k = k;
     c.face = super::canvas::Face::Ui;
-    let mut x = pad;
-    for (i, (t, figure, colour)) in parts.iter().enumerate() {
+    let y_top = (13.0 - size * 0.66) * k;
+    let mut x = pad_l;
+    // Bold VI badge + subtle divider.
+    x += c.text(x * k, y_top, size * k, 800, t.accent, 1.0, Align::Left, "VI") / k;
+    x += 7.0;
+    x += c.text(x * k, y_top, size * k, 400, t.label, 0.45, Align::Left, "|") / k;
+    x += 8.0;
+    for (i, (text, figure, colour)) in parts.iter().enumerate() {
         x += gaps[i];
         // (Below 600 the canvas draws in its own face, not the menu's narrow figures.)
         let weight = if *figure { 590 } else { 400 };
-        x += c.text(x * k, (11.0 - size * 0.66) * k, size * k, weight, *colour, 1.0, Align::Left, t) / k;
+        x += c.text(x * k, y_top, size * k, weight, *colour, 1.0, Align::Left, text) / k;
     }
-    let w = (((x + pad) * k).ceil() as u32).min(c.w);
+    let w = (((x + pad_r) * k).ceil() as u32).min(c.w);
     let mut out = Canvas::new(w, h);
     out.k = k;
     for row in 0..h {

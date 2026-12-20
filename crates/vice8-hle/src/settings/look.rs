@@ -79,6 +79,13 @@ struct Tab {
 /// key that is not an option is passed over; `*style` is the menu's style.
 const LAYOUT: &[(&str, &[(&str, &[&str])])] = &[
     (
+        "@VICE8",
+        &[
+            ("look.section.upscaler", &["frame_rate", "upscaler_mode", "frame_generation", "upscaler_sharpening", "texture_detail", "motion_blur"]),
+            ("look.section.panels", &["shadow_alpha_shadow_quality", "shadow_grass_shadows", "+perf_overlay", "first_person"]),
+        ],
+    ),
+    (
         "look.tab.display",
         &[
             ("look.section.output", &["*console", "+display_mode", "resolution", "frame_rate", "sync_interval"]),
@@ -219,7 +226,8 @@ fn tabs(s: &State) -> Vec<Tab> {
         .filter(|&o| !placed[o] && s.opts[o].def.page == Page::Picture)
         .map(Item::Opt)
         .collect();
-    tabs[0].sections.push(Section { title: "look.section.other", items: other });
+    let other_idx = tabs.iter().position(|t_| t_.name == "look.tab.display").unwrap_or(0);
+    tabs[other_idx].sections.push(Section { title: "look.section.other", items: other });
     let mut untested: Vec<Vec<Item>> = vec![Vec::new(); UNTESTED_TABS.len()];
     for (o, opt) in s.opts.iter().enumerate() {
         if opt.def.page == Page::Untested {
@@ -920,8 +928,8 @@ fn view(s: &State) -> View {
     };
     View {
         chinese,
-        title: t("look.title").to_owned(),
-        tabs: tabs.iter().map(|t_| upper(t(t_.name), chinese)).collect(),
+        title: "VICE8".to_owned(),
+        tabs: tabs.iter().map(|t_| upper(t_.name.strip_prefix('@').unwrap_or_else(|| t(t_.name)), chinese)).collect(),
         tab,
         lines,
         picked,
@@ -1038,20 +1046,102 @@ pub(super) fn show(s: &State) -> bool {
 
 type Rgb = (u8, u8, u8);
 
-const PLUM_TL: Rgb = (0x5A, 0x2E, 0x63);
-const PLUM_BL: Rgb = (0x45, 0x24, 0x56);
-const PLUM_TR: Rgb = (0x92, 0x4D, 0x8A);
-const PLUM_BR: Rgb = (0x5B, 0x25, 0x65);
+struct LookTheme {
+    bg_tl: Rgb,
+    bg_bl: Rgb,
+    bg_tr: Rgb,
+    bg_br: Rgb,
+    accent: Rgb,
+    accent2: Rgb,
+    sel_bg: Rgb,
+    sel_bg2: Rgb,
+    sel_ink: Rgb,
+    dim: Rgb,
+    modal_bg: Rgb,
+    switch_off: Rgb,
+    switch_off_pick: Rgb,
+}
+
+const LOOK_VICE: LookTheme = LookTheme {
+    bg_tl: (0x0A, 0x0D, 0x16),
+    bg_bl: (0x07, 0x09, 0x0F),
+    bg_tr: (0x1F, 0x11, 0x22),
+    bg_br: (0x11, 0x0C, 0x1A),
+    accent: (0xFF, 0x4D, 0x88),
+    accent2: (0xFF, 0x7A, 0x59),
+    sel_bg: (0x2B, 0x15, 0x27),
+    sel_bg2: (0x1E, 0x12, 0x22),
+    sel_ink: (0xFF, 0xFF, 0xFF),
+    dim: (0x98, 0xA0, 0xB3),
+    modal_bg: (0x11, 0x13, 0x1F),
+    switch_off: (0x2C, 0x33, 0x46),
+    switch_off_pick: (0x3D, 0x46, 0x5E),
+};
+
+const LOOK_OBSIDIAN: LookTheme = LookTheme {
+    bg_tl: (0x0C, 0x0E, 0x14),
+    bg_bl: (0x08, 0x09, 0x0C),
+    bg_tr: (0x13, 0x1A, 0x28),
+    bg_br: (0x0E, 0x11, 0x1A),
+    accent: (0x38, 0xBD, 0xF8),
+    accent2: (0x63, 0x66, 0xF1),
+    sel_bg: (0x13, 0x25, 0x36),
+    sel_bg2: (0x12, 0x1C, 0x2B),
+    sel_ink: (0xFF, 0xFF, 0xFF),
+    dim: (0x94, 0xA3, 0xB8),
+    modal_bg: (0x10, 0x14, 0x1E),
+    switch_off: (0x28, 0x30, 0x42),
+    switch_off_pick: (0x36, 0x42, 0x59),
+};
+
+const LOOK_LEONIDA: LookTheme = LookTheme {
+    bg_tl: (0x12, 0x0D, 0x1E),
+    bg_bl: (0x0B, 0x08, 0x12),
+    bg_tr: (0x28, 0x15, 0x24),
+    bg_br: (0x15, 0x0F, 0x22),
+    accent: (0xFF, 0x6E, 0x61),
+    accent2: (0xFF, 0x99, 0x66),
+    sel_bg: (0x2E, 0x1A, 0x29),
+    sel_bg2: (0x1F, 0x16, 0x28),
+    sel_ink: (0xFF, 0xFF, 0xFF),
+    dim: (0xAD, 0x9E, 0xC2),
+    modal_bg: (0x16, 0x10, 0x22),
+    switch_off: (0x33, 0x2A, 0x45),
+    switch_off_pick: (0x45, 0x3A, 0x5B),
+};
+
+const LOOK_OCEAN: LookTheme = LookTheme {
+    bg_tl: (0x09, 0x15, 0x1D),
+    bg_bl: (0x06, 0x0D, 0x12),
+    bg_tr: (0x0D, 0x26, 0x33),
+    bg_br: (0x08, 0x19, 0x24),
+    accent: (0x2D, 0xD4, 0xBF),
+    accent2: (0x38, 0xBD, 0xF8),
+    sel_bg: (0x11, 0x2C, 0x36),
+    sel_bg2: (0x0D, 0x1F, 0x29),
+    sel_ink: (0xFF, 0xFF, 0xFF),
+    dim: (0x8C, 0xB3, 0xC0),
+    modal_bg: (0x0B, 0x18, 0x22),
+    switch_off: (0x20, 0x38, 0x45),
+    switch_off_pick: (0x2D, 0x4A, 0x5A),
+};
+
+fn vice8_look_theme() -> &'static LookTheme {
+    static THEME: std::sync::OnceLock<&'static LookTheme> = std::sync::OnceLock::new();
+    THEME.get_or_init(|| match std::env::var("VICE8_OVERLAY_THEME").ok().as_deref() {
+        Some("obsidian") => &LOOK_OBSIDIAN,
+        Some("leonida") => &LOOK_LEONIDA,
+        Some("ocean") => &LOOK_OCEAN,
+        _ => &LOOK_VICE,
+    })
+}
+
 const WHITE: Rgb = (0xFF, 0xFF, 0xFF);
 const IVORY: Rgb = (0xFB, 0xF3, 0xED);
-const LILAC: Rgb = (0xD5, 0xA2, 0xD4);
-const INK: Rgb = (0x24, 0x00, 0x38);
-const PINK: Rgb = (0xFD, 0x74, 0xAF);
-const DIM: Rgb = (0xB8, 0x9C, 0xC0);
 
 const TITLE_FACE: &str = "Bahnschrift SemiBold Condensed";
 const HEAD_FACE: &str = "Bahnschrift SemiBold Condensed";
-const BODY_FACE: &str = "Verdana";
+const BODY_FACE: &str = "Segoe UI";
 const CHINESE_FACE: &str = "Microsoft YaHei UI";
 
 #[repr(C)]
@@ -1433,13 +1523,14 @@ fn draw_control(
     label_end: f32,
     yes_no: (&str, &str),
 ) {
-    let ink = if picked { INK } else if dim { DIM } else { WHITE };
+    let th = vice8_look_theme();
+    let ink = if picked { th.sel_ink } else if dim { th.dim } else { WHITE };
     let chevron_h = geo.s(17.0);
     match control {
         Control::Switch(on) => {
             // The word, then the switch at the right.
             let (x, wd, ht) = (geo.x(875.0), geo.s(61.0), geo.s(28.0));
-            let track = if on { PINK } else if picked { (0xB9, 0xA6, 0xBE) } else { (0x8F, 0x7B, 0x96) };
+            let track = if on { th.accent } else if picked { th.switch_off_pick } else { th.switch_off };
             c.capsule(x, mid - ht / 2.0, wd, ht, track);
             let r = ht / 2.0 - geo.s(3.0);
             let cx = if on { x + wd - ht / 2.0 } else { x + ht / 2.0 };
@@ -1517,14 +1608,15 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let mut c = Canvas::new(w, h, v.chinese)?;
     let k = (w as f32 / 1920.0).min(h as f32 / 1080.0);
     let geo = Geo { k, ox: (w as f32 - 1920.0 * k) / 2.0, oy: (h as f32 - 1080.0 * k) / 2.0, text: v.text };
-    // The background: the plum gradient (darkest bottom left, lightest top right), see-through.
+    let th = vice8_look_theme();
+    // The background: the VICE8 dark theme gradient, see-through.
     {
         let alpha = (255.0 * (1.0 - f32::from(v.see) / 100.0)).round() as u8;
         let (fw, fh) = ((w.max(2) - 1) as f32, (h.max(2) - 1) as f32);
         let px = c.px();
         for y in 0..h as usize {
             let t = y as f32 / fh;
-            let (l, r) = (mix_rgb(PLUM_TL, PLUM_BL, t), mix_rgb(PLUM_TR, PLUM_BR, t));
+            let (l, r) = (mix_rgb(th.bg_tl, th.bg_bl, t), mix_rgb(th.bg_tr, th.bg_br, t));
             for x in 0..w as usize {
                 let col = mix_rgb(l, r, x as f32 / fw);
                 let i = (y * w as usize + x) * 4;
@@ -1539,8 +1631,13 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let help_font = (BODY_FACE, geo.px(25.0), 400);
     let help_strong = (BODY_FACE, geo.px(25.0), 600);
 
-    // The title and the tabs.
-    c.text(geo.x(33.0), geo.y(45.0), &v.title, (TITLE_FACE, geo.px(37.0), 400), WHITE);
+    // The VICE8 brand header: VI (accent) + VICE8 (white) + thin gradient underline.
+    let title_font = (TITLE_FACE, geo.px(40.0), 700);
+    c.text(geo.x(33.0), geo.y(42.0), "VI", title_font, th.accent);
+    let vi_w = c.width("VI", title_font);
+    c.text(geo.x(33.0) + vi_w + geo.s(10.0), geo.y(42.0), &v.title, (TITLE_FACE, geo.px(37.0), 400), WHITE);
+    let head_end = geo.x(33.0) + vi_w + geo.s(10.0) + c.width(&v.title, (TITLE_FACE, geo.px(37.0), 400));
+    c.gradient(geo.x(33.0), geo.y(63.0), head_end.max(geo.x(220.0)), geo.y(63.0) + geo.s(2.5).max(2.0), th.accent, th.accent2);
     // As Darner's tab bar: a narrow strip over the list's width, each tab a light see-through
     // block as wide as its name, slanted at both sides, the tab shown white with dark letters.
     // What does not fit is hidden, faded out where it begins; the strip slides so the tab shown
@@ -1583,12 +1680,12 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         let active = i == v.tab;
         let (hh, s) = (ty1 - ty0, slant);
         // Both sides lean as "/": the bottom further left than the top.
-        c.shape((x0 - s, ty0, x1 + s, ty1), WHITE, if active { 1.0 } else { 0.16 }, !active, |px, py| {
+        c.shape((x0 - s, ty0, x1 + s, ty1), if active { th.accent } else { WHITE }, if active { 0.95 } else { 0.12 }, !active, |px, py| {
             let off = s * ((py - ty0) / hh - 0.5);
             (x0 - off - px).max(px - (x1 - off)).max(ty0 - py).max(py - ty1)
         });
         let tw = c.width(name, tab_font);
-        c.text(x0 + (widths[i] - tw) / 2.0, tmid, name, tab_font, if active { INK } else { WHITE });
+        c.text(x0 + (widths[i] - tw) / 2.0, tmid, name, tab_font, WHITE);
     }
     // Past the ends: the ground again; just inside an end with more hidden past it, a fade to it.
     let (hidden_l, hidden_r) = (shift > 0.5, row_len - shift > room + 0.5);
@@ -1623,8 +1720,8 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         let kf = (HEAD_FACE, geo.px(19.0), 700);
         let kw = c.width(kname, kf);
         let (bw, bh) = ((kw + geo.s(12.0)).max(geo.s(30.0)), geo.s(22.0));
-        c.rect(kx - bw / 2.0, tmid - bh / 2.0, kx + bw / 2.0, tmid + bh / 2.0, WHITE, 1.0, true);
-        c.text(kx - kw / 2.0, tmid, kname, kf, INK);
+        c.rect(kx - bw / 2.0, tmid - bh / 2.0, kx + bw / 2.0, tmid + bh / 2.0, WHITE, 0.92, true);
+        c.text(kx - kw / 2.0, tmid, kname, kf, th.bg_bl);
     }
 
     // The list: rows always 68 high (the list scrolls), a heading 68 high with 30 before it.
@@ -1675,14 +1772,15 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
             Line::Heading(title) => c.text(geo.x(lx0), geo.y(y0 + 35.0), title, heading_font, WHITE),
             Line::Row { label, value, values, control, dim, pending } => {
                 let picked = i == v.picked;
-                let ink = if picked { INK } else if *dim { DIM } else { WHITE };
+                let ink = if picked { th.sel_ink } else if *dim { th.dim } else { WHITE };
                 if picked {
-                    c.gradient(geo.x(lx0), geo.y(y0 + 2.0), geo.x(lx1), geo.y(y1 - 2.0), IVORY, LILAC);
+                    c.gradient(geo.x(lx0), geo.y(y0 + 2.0), geo.x(lx1), geo.y(y1 - 2.0), th.sel_bg, th.sel_bg2);
+                    c.gradient(geo.x(lx0), geo.y(y0 + 2.0), geo.x(lx0 + 4.0), geo.y(y1 - 2.0), th.accent, th.accent2);
                 } else {
-                    c.rect(geo.x(lx0), geo.y(y1) - line_t, geo.x(950.0), geo.y(y1), WHITE, 0.18, false);
+                    c.rect(geo.x(lx0), geo.y(y1) - line_t, geo.x(950.0), geo.y(y1), WHITE, 0.12, false);
                 }
                 if *pending {
-                    c.disc(geo.x(lx0 + 7.0), mid, geo.s(3.5), PINK);
+                    c.disc(geo.x(lx0 + 10.0), mid, geo.s(3.5), th.accent);
                 }
                 let label = c.fitted(label, label_font, geo.s(520.0));
                 c.text(geo.x(lx0 + 16.0), mid, &label, label_font, ink);
@@ -1698,7 +1796,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         let rest = format!("  /  {}", counter.1);
         c.text(geo.x(lx0), cy, &here, cf, WHITE);
         let hw = c.width(&here, cf);
-        c.text(geo.x(lx0) + hw, cy, &rest, cf, DIM);
+        c.text(geo.x(lx0) + hw, cy, &rest, cf, th.dim);
     }
     // More above or below: a thin light bar at the list's right, as long as the part shown.
     let total = content_end - top;
@@ -1715,7 +1813,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let (hx0, hx1): (f32, f32) = (1182.0, 1869.0);
     let mut hy = top;
     c.text(geo.x(hx0), geo.y(hy + 35.0), &v.help_title, heading_font, WHITE);
-    c.rect(geo.x(hx0), geo.y(hy + 63.0), geo.x(hx1), geo.y(hy + 63.0) + line_t, PINK, 0.9, true);
+    c.gradient(geo.x(hx0), geo.y(hy + 63.0), geo.x(hx1), geo.y(hy + 63.0) + line_t, th.accent, th.accent2);
     hy += 109.0;
     let step = 39.0;
     for l in c.wrap(&v.help_text, help_font, geo.s(hx1 - hx0)) {
@@ -1732,7 +1830,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
             }
             if v.choosing == Some(n) {
                 c.rect(geo.x(hx0), geo.y(hy - 19.0), geo.x(hx1), geo.y(hy + 19.0), WHITE, 0.25, true);
-                c.rect(geo.x(hx0), geo.y(hy - 19.0), geo.x(hx0 + 6.0), geo.y(hy + 19.0), PINK, 0.9, true);
+                c.rect(geo.x(hx0), geo.y(hy - 19.0), geo.x(hx0 + 6.0), geo.y(hy + 19.0), th.accent, 0.95, true);
             }
             c.text(geo.x(hx0 + 26.0), geo.y(hy), o, if *current { help_strong } else { help_font }, if *current { IVORY } else { WHITE });
             hy += 38.0;
@@ -1743,7 +1841,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         for note in &v.notes {
             // A line after a tab: plain help under the pink warning, in white.
             let (warn, plain) = note.split_once('\t').unwrap_or((note.as_str(), ""));
-            for (part, ink, f) in [(warn, PINK, (BODY_FACE, geo.px(23.0), 400)), (plain, WHITE, help_font)] {
+            for (part, ink, f) in [(warn, th.accent, (BODY_FACE, geo.px(23.0), 400)), (plain, WHITE, help_font)] {
                 for l in c.wrap(part, f, geo.s(hx1 - hx0)) {
                     if hy > 990.0 {
                         break;
@@ -1768,12 +1866,12 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
         let beside = right - geo.x(33.0);
         let (mid, room) = if c.width(note, f) <= beside { (foot_mid, beside) } else { (geo.y(990.0), geo.s(1851.0)) };
         let note = c.fitted(note, f, room);
-        c.text(geo.x(33.0), mid, &note, f, PINK);
+        c.text(geo.x(33.0), mid, &note, f, th.accent);
     }
 
     // Reset the tab? Over all of it.
     if v.ask_reset {
-        c.rect(0.0, 0.0, w as f32, h as f32, (0x72, 0x3A, 0x60), 1.0, true);
+        c.rect(0.0, 0.0, w as f32, h as f32, th.modal_bg, 0.96, true);
         let big = (HEAD_FACE, geo.px(80.0), 400);
         let mut yy = 448.0;
         for l in c.wrap(&v.words.reset_title, big, geo.s(900.0)) {
@@ -1781,7 +1879,7 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
             yy += 86.0;
         }
         let ly = yy - 86.0 + 53.0;
-        c.gradient(geo.x(480.0), geo.y(ly), geo.x(1130.0), geo.y(ly) + geo.s(2.0).max(1.0), PINK, mix_rgb(PINK, (0x72, 0x3A, 0x60), 0.8));
+        c.gradient(geo.x(480.0), geo.y(ly), geo.x(1130.0), geo.y(ly) + geo.s(2.0).max(1.0), th.accent, th.accent2);
         let mut ty = ly + 45.0;
         for l in c.wrap(&v.words.reset_text, help_font, geo.s(620.0)) {
             c.text(geo.x(480.0), geo.y(ty), &l, help_font, WHITE);
@@ -1834,7 +1932,7 @@ mod tests {
         };
         View {
             chinese: false,
-            title: "LARP SETTINGS".into(),
+            title: "VICE8".into(),
             tabs: (0..7).map(|i| format!("TAB NUMBER {i}")).collect(),
             tab: 5,
             lines: vec![Line::Heading("H".into()), row("one", Control::Choice), row("two", Control::Switch(true))],
