@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VICE8 • Launcher</title>
+<style>
+  :root, [data-theme="vice"] {
+    --bg: #07090f;
+    --sidebar: #0b0f1a;
+    --card: rgba(17, 22, 37, 0.78);
+    --card-solid: #111625;
+    --soft: rgba(13, 18, 32, 0.82);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.14);
+    --text: #f4f6fc;
+    --muted: #93a0be;
+    --dim: #5d6887;
+    --accent: #ff4d88;
+    --accent-soft: rgba(255, 77, 136, 0.16);
+    --accent-grad: linear-gradient(95deg, #ff3b7f 0%, #ff7a59 100%);
+    --accent-glow: rgba(255, 59, 127, 0.42);
+    --good: #38e4c6;
+    --warn: #ffb17a;
+    --cyan: #4ce4cf;
+    --vram-good: linear-gradient(90deg, #2dd4bf 0%, #38bdf8 100%);
+    --vram-warn: linear-gradient(90deg, #f59e0b 0%, #ff4d6d 100%);
+    --glow-a: rgba(255, 59, 127, 0.16);
+    --glow-b: rgba(56, 189, 248, 0.10);
+  }
+  [data-theme="obsidian"] {
+    --bg: #08090c; --sidebar: #0d0f14; --card: rgba(20, 23, 32, 0.80); --card-solid: #141720;
+    --soft: rgba(14, 17, 24, 0.85); --accent: #38bdf8; --accent-soft: rgba(56, 189, 248, 0.16);
+    --accent-grad: linear-gradient(95deg, #38bdf8 0%, #6366f1 100%); --accent-glow: rgba(56, 189, 248, 0.36);
+    --glow-a: rgba(56, 189, 248, 0.14); --glow-b: rgba(99, 102, 241, 0.10);
+  }
+  [data-theme="leonida"] {
+    --bg: #0b0812; --sidebar: #120d1e; --card: rgba(25, 19, 40, 0.80); --card-solid: #191328;
+    --soft: rgba(18, 13, 30, 0.85); --accent: #ff6e61; --accent-soft: rgba(255, 110, 97, 0.18);
+    --accent-grad: linear-gradient(95deg, #ff5e62 0%, #ff9966 100%); --accent-glow: rgba(255, 94, 98, 0.40);
+    --glow-a: rgba(255, 94, 98, 0.16); --glow-b: rgba(255, 153, 102, 0.10);
+  }
+  [data-theme="ocean"] {
+    --bg: #060d12; --sidebar: #09151d; --card: rgba(14, 31, 42, 0.80); --card-solid: #0e1f2a;
+    --soft: rgba(10, 22, 31, 0.85); --accent: #2dd4bf; --accent-soft: rgba(45, 212, 191, 0.16);
+    --accent-grad: linear-gradient(95deg, #14b8a6 0%, #38bdf8 100%); --accent-glow: rgba(20, 184, 166, 0.38);
+    --glow-a: rgba(20, 184, 166, 0.16); --glow-b: rgba(56, 189, 248, 0.11);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 13.5px; -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: grid; grid-template-columns: clamp(210px, 15.5vw, 252px) 1fr;
+    width: 100%; height: 100%; position: relative;
+    border: 1px solid var(--border); overflow: hidden;
+    background:
+      radial-gradient(540px 420px at -8% -12%, var(--glow-a), transparent 70%),
+      radial-gradient(520px 420px at 105% 110%, var(--glow-b), transparent 70%),
+      var(--bg);
+    transition: background 0.35s ease;
+  }
+
+  /* Custom thin scrollbars */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.45); }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--sidebar); border-right: 1px solid var(--border);
+    padding: 18px 14px 16px; display: flex; flex-direction: column;
+    position: relative; z-index: 2;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 9px;
+    padding: 4px 6px 26px; cursor: grab;
+  }
+  .brand svg { width: 30px; height: 19px; flex-shrink: 0; }
+  .brand span {
+    font-size: 21px; font-weight: 900; font-style: italic;
+    letter-spacing: 0.4px; color: #fff;
+  }
+  .nav-label {
+    font-size: 10px; font-weight: 700; letter-spacing: 0.9px;
+    color: var(--dim); padding: 0 12px 10px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 11px;
+    width: 100%; height: 40px; padding: 0 12px; margin-bottom: 4px;
+    border: none; border-radius: 10px; background: transparent;
+    color: #9aa5c2; font: inherit; font-size: 13px; font-weight: 600;
+    cursor: pointer; text-align: left; position: relative;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+  }
+  .nav-item:hover { color: #fff; background: rgba(255, 255, 255, 0.04); }
+  .nav-item.active { background: var(--accent-soft); color: #fff; }
+  .nav-item.active::before {
+    content: ""; position: absolute; left: 0; top: 9px; bottom: 9px;
+    width: 3px; border-radius: 2px; background: var(--accent);
+  }
+  .nav-item svg { width: 16px; height: 16px; opacity: 0.9; flex-shrink: 0; }
+  .spacer { flex: 1; }
+
+  .update-card {
+    background: var(--soft); border: 1px solid var(--border);
+    border-radius: 12px; padding: 11px 10px;
+  }
+  .ver-row { display: flex; align-items: center; gap: 7px; padding: 0 2px 9px; font-size: 12px; font-weight: 600; color: #dce3f5; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px rgba(56, 228, 198, 0.6); }
+  .upd-btn {
+    width: 100%; height: 30px; border-radius: 8px;
+    border: 1px solid var(--border-strong); background: rgba(255, 255, 255, 0.04);
+    color: var(--text); font: inherit; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.18s ease;
+  }
+  .upd-btn:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--accent); }
+  .upd-state {
+    margin-top: 6px; font-size: 10px; color: var(--dim);
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .upd-state.ok { color: var(--good); }
+  .upd-state.new { color: var(--accent); cursor: pointer; font-weight: 600; }
+
+  /* Right content */
+  .main { position: relative; padding: 18px 24px 18px; overflow: hidden; display: flex; flex-direction: column; }
+
+  /* Overlaid window controls */
+  .win-controls {
+    position: absolute; top: 28px; right: 34px; z-index: 30;
+    display: flex; gap: 2px; padding: 3px;
+    background: rgba(9, 13, 23, 0.62); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 9px;
+  }
+  .win-btn {
+    width: 32px; height: 24px; border: none; border-radius: 6px;
+    background: transparent; color: #c7d0e6; font-size: 12px;
+    cursor: pointer; transition: all 0.15s ease; display: grid; place-items: center;
+  }
+  .win-btn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+  .win-btn.close:hover { background: #e53955; color: #fff; }
+
+  /* Drag strip across top */
+  .drag-bar { position: absolute; top: 0; left: 0; right: 150px; height: 24px; z-index: 10; }
+
+  /* Pages */
+  .page { display: none; flex: 1; flex-direction: column; min-height: 0; animation: fadeIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .page.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Hero */
+  .hero {
+    flex: 1; position: relative; border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--border-strong);
+    background: #0b0d14 url("http://vice8.localhost/coast.png") right center / cover no-repeat;
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(96deg, rgba(7, 9, 15, 0.84) 0%, rgba(10, 14, 25, 0.52) 34%, rgba(10, 13, 22, 0.16) 62%, rgba(7, 9, 15, 0) 88%);
+  }
+  .hero-content {
+    position: relative; z-index: 2; height: 100%;
+    padding: 6vh clamp(36px, 4.5vw, 74px) 0; display: flex; flex-direction: column; justify-content: center;
+  }
+  .badge {
+    display: inline-flex; width: fit-content; align-items: center;
+    padding: 5px 12px; border-radius: 7px; margin-bottom: 14px;
+    background: var(--accent-soft); border: 1px solid rgba(255, 77, 136, 0.44);
+    color: #ffb8ce; font-size: clamp(10.5px, 0.8vw, 12.5px); font-weight: 800; letter-spacing: 0.8px;
+  }
+  .hero h1 { font-size: clamp(42px, 4.1vw, 70px); font-weight: 900; letter-spacing: -0.9px; line-height: 1.03; color: #fff; text-shadow: 0 10px 32px rgba(0, 0, 0, 0.52); }
+  .hero-sub { margin-top: 14px; margin-bottom: 28px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .spec-chip {
+    display: inline-flex; align-items: center;
+    padding: 5px 11px; border-radius: 8px;
+    background: rgba(12, 16, 28, 0.58); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: #e2e8f6; font-size: clamp(11.5px, 0.85vw, 13.5px); font-weight: 600; letter-spacing: 0.3px;
+  }
+  .hero-actions { display: flex; gap: 14px; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 15px; border-radius: 9px;
+    border: 1px solid var(--border-strong); background: rgba(22, 28, 46, 0.85);
+    color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; transition: all 0.16s ease;
+  }
+  .btn:hover:not(:disabled) { background: rgba(34, 43, 68, 0.95); border-color: rgba(255, 255, 255, 0.24); transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(0); opacity: 0.85; }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .btn-primary {
+    background: var(--accent-grad); border: none; color: #fff;
+    box-shadow: 0 8px 24px var(--accent-glow);
+  }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.09); box-shadow: 0 10px 28px var(--accent-glow); }
+  .btn-play { width: clamp(206px, 15vw, 256px); height: clamp(48px, 3.8vw, 56px); border-radius: 12px; font-size: clamp(15px, 1.15vw, 18px); font-weight: 800; letter-spacing: 0.6px; }
+  .btn-glass {
+    height: clamp(48px, 3.8vw, 56px); padding: 0 clamp(18px, 1.6vw, 26px); border-radius: 12px;
+    background: rgba(15, 22, 41, 0.50); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.26); color: #fff;
+    font-size: clamp(13px, 0.95vw, 15px);
+  }
+  .btn-glass:hover:not(:disabled) { background: rgba(22, 32, 58, 0.70); }
+
+  /* Slim VRAM strip */
+  .vram-strip {
+    margin-top: 14px; height: 78px; flex-shrink: 0;
+    background: var(--card); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 15px;
+    padding: 0 22px; display: flex; align-items: center; gap: 22px;
+  }
+  .vram-info { flex: 1; min-width: 0; }
+  .vram-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .vram-left { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vram-left strong { color: var(--cyan); font-weight: 700; }
+  .vram-free { font-size: 13.5px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .track { height: 7px; background: rgba(255, 255, 255, 0.09); border-radius: 3.5px; overflow: hidden; margin-top: 10px; }
+  .bar { height: 100%; width: 0%; background: var(--vram-good); border-radius: 3px; transition: width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .bar.warn { background: var(--vram-warn); }
+
+  /* Page Header */
+  .page-head { display: flex; align-items: center; justify-content: space-between; padding-right: 126px; margin-bottom: 14px; flex-shrink: 0; min-height: 44px; }
+  .page-head h2 { font-size: 22px; font-weight: 800; color: #fff; }
+  .page-head p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pill-group { display: flex; align-items: center; gap: 5px; }
+  .divider-v { width: 1px; height: 18px; background: var(--border-strong); margin: 0 6px; }
+  .pill {
+    padding: 5px 10px; border-radius: 7px; font-size: 11px; font-weight: 600;
+    border: 1px solid var(--border); background: rgba(255, 255, 255, 0.03);
+    color: var(--muted); cursor: pointer; transition: all 0.15s ease;
+  }
+  .pill:hover { color: #fff; border-color: var(--border-strong); }
+  .pill.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+
+  /* Settings panel */
+  .panel {
+    flex: 1; min-height: 0; width: 100%; max-width: 1480px; margin: 0 auto;
+    background: var(--card); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px;
+    display: flex; flex-direction: column;
+  }
+  .page-head, .page-foot { width: 100%; max-width: 1480px; margin-left: auto; margin-right: auto; }
+  .fields-grid {
+    flex: 1; display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 12px 16px; align-content: start; overflow-y: auto; padding-right: 4px;
+  }
+  .field label { display: block; font-size: 12px; color: #cbd3ea; margin-bottom: 6px; font-weight: 500; }
+  .field select, .select {
+    width: 100%; height: 34px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--border-strong); background: #131929;
+    color: var(--text); font: inherit; font-size: 12.5px; outline: none;
+    cursor: pointer; transition: border-color 0.15s ease;
+  }
+  .field select:hover, .select:hover { border-color: var(--accent); }
+  .field select:focus, .select:focus { border-color: var(--accent); }
+  .settings-extra {
+    margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .advisor-row { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 600; }
+  .advisor-row .select { width: 225px; }
+  .toggles { display: flex; gap: 18px; align-items: center; }
+  .toggle { display: inline-flex; align-items: center; gap: 9px; font-size: 12.5px; color: #cbd3ea; cursor: pointer; }
+  .toggle input { display: none; }
+  .switch {
+    width: 34px; height: 19px; border-radius: 10px; position: relative;
+    background: rgba(255, 255, 255, 0.12); transition: background 0.2s ease;
+  }
+  .switch::after {
+    content: ""; position: absolute; width: 13px; height: 13px; border-radius: 50%;
+    top: 3px; left: 3px; background: #fff; transition: transform 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .toggle input:checked + .switch { background: var(--accent); }
+  .toggle input:checked + .switch::after { transform: translateX(15px); }
+
+  .page-foot { margin-top: 14px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  .page-foot-left { display: flex; gap: 10px; }
+
+  /* PC Check grid */
+  .diag-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; flex: 1; width: 100%; max-width: 1480px; margin: 0 auto; align-content: start; overflow-y: auto; }
+  .diag-card {
+    background: var(--card); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .diag-icon {
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+    display: grid; place-items: center; font-size: 16px; font-weight: 800;
+  }
+  .diag-icon.ok { background: rgba(56, 228, 198, 0.14); color: var(--good); border: 1px solid rgba(56, 228, 198, 0.35); }
+  .diag-icon.warn { background: rgba(255, 177, 122, 0.14); color: var(--warn); border: 1px solid rgba(255, 177, 122, 0.35); }
+  .diag-body h3 { font-size: 13.5px; font-weight: 700; color: #fff; margin-bottom: 3px; }
+  .diag-body p { font-size: 12px; color: var(--muted); }
+
+  /* Mods list */
+  .mods-list { display: flex; flex-direction: column; gap: 10px; flex: 1; width: 100%; max-width: 1480px; margin: 0 auto; overflow-y: auto; align-content: start; }
+  .mod-row {
+    background: var(--card); backdrop-filter: blur(18px);
+    border: 1px solid var(--border); border-radius: 13px; padding: 14px 18px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .mod-meta { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .mod-kind {
+    padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 800; letter-spacing: 0.5px;
+    background: var(--accent-soft); border: 1px solid rgba(255, 77, 136, 0.35); color: var(--accent);
+  }
+  .mod-name { font-size: 14px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mod-size { font-size: 12px; color: var(--muted); }
+  .mods-empty {
+    background: var(--card); border: 1px dashed var(--border-strong); border-radius: 14px;
+    padding: 34px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6;
+  }
+
+  /* Telemetry */
+  .tele-layout { flex: 1; min-height: 0; width: 100%; max-width: 1480px; margin: 0 auto; display: grid; grid-template-columns: clamp(248px, 18vw, 310px) 1fr; gap: 14px; }
+  .runs-list {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 6px; overflow-y: auto;
+  }
+  .run-item {
+    padding: 9px 10px; border-radius: 8px; margin-bottom: 2px;
+    cursor: pointer; font-size: 12px; color: #cbd3ea;
+    border: 1px solid transparent; transition: all 0.14s ease;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .run-item:hover { background: rgba(255, 255, 255, 0.05); }
+  .run-item.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .kpi {
+    background: var(--soft); border: 1px solid var(--border); border-top-width: 2px;
+    border-radius: 11px; padding: 10px 12px;
+  }
+  .kpi.c1 { border-top-color: #38e4c6; } .kpi.c2 { border-top-color: #60a5fa; }
+  .kpi.c3 { border-top-color: #ffb17a; } .kpi.c4 { border-top-color: #ff6b9d; }
+  .kpi span { display: block; font-size: 11px; color: var(--muted); }
+  .kpi strong { display: block; font-size: 22px; font-weight: 800; margin-top: 2px; }
+  .kpi.c1 strong { color: #4ce4cf; } .kpi.c2 strong { color: #fff; }
+  .kpi.c3 strong { color: #ffb17a; } .kpi.c4 strong { color: #ff7ba8; }
+  .chart-head { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+  .chart-box {
+    height: 92px; border-radius: 9px; background: rgba(7, 10, 18, 0.72);
+    border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px;
+  }
+  .report-box {
+    flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap;
+    font-size: 12px; line-height: 1.55; color: #cfd7ec; padding-right: 6px;
+    user-select: text;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(16px);
+    padding: 9px 16px; border-radius: 10px; z-index: 50; opacity: 0; pointer-events: none;
+    background: rgba(15, 20, 34, 0.94); backdrop-filter: blur(14px);
+    border: 1px solid var(--border-strong); color: #fff; font-size: 12.5px; font-weight: 600;
+    transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Update modal */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 40; display: none; place-items: center;
+    background: rgba(5, 7, 12, 0.72); backdrop-filter: blur(8px);
+  }
+  .modal-bg.open { display: grid; }
+  .modal {
+    width: 440px; max-width: 90vw; background: var(--card-solid);
+    border: 1px solid var(--border-strong); border-radius: 16px; padding: 22px;
+  }
+  .modal h3 { font-size: 18px; margin-bottom: 8px; }
+  .modal pre {
+    max-height: 200px; overflow-y: auto; white-space: pre-wrap;
+    font-family: inherit; font-size: 12px; line-height: 1.5; color: var(--muted);
+    background: var(--soft); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px; margin: 10px 0 16px;
+  }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-theme="vice">
+  <!-- LEFT SIDEBAR -->
+  <aside class="sidebar">
+    <div class="brand" id="dragBrand">
+      <svg viewBox="0 0 39 24" fill="none">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#FF3B7F"/><stop offset="100%" stop-color="#FF7A59"/></linearGradient></defs>
+        <path d="M0,24 L10,0 17,0 7,24Z M11,24 L21,0 28,0 18,24Z M22,24 L32,0 39,0 29,24Z" fill="url(#lg)"/>
+      </svg>
+      <span>VICE8</span>
+    </div>
+
+    <div class="nav-label" data-i18n="nav">НАВИГАЦИЯ</div>
+    <button class="nav-item active" data-page="home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span data-i18n="home">Главная</span>
+    </button>
+    <button class="nav-item" data-page="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M11 15v4"/></svg>
+      <span data-i18n="settings">Настройки</span>
+    </button>
+    <button class="nav-item" data-page="mods">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/></svg>
+      <span data-i18n="mods">Моды</span>
+    </button>
+    <button class="nav-item" data-page="diag">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+      <span data-i18n="diag">Диагностика</span>
+    </button>
+    <button class="nav-item" id="btnSavesNav">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      <span data-i18n="saves">Сохранения</span>
+    </button>
+    <button class="nav-item" data-page="telemetry">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-7 4 14 3-7h5"/></svg>
+      <span data-i18n="telemetry">Телеметрия</span>
+    </button>
+
+    <div class="spacer"></div>
+
+    <div class="update-card">
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.1.0</span></div>
+      <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
+      <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
+    </div>
+  </aside>
+
+  <!-- RIGHT AREA -->
+  <main class="main">
+    <div class="drag-bar" id="dragTop"></div>
+    <div class="win-controls">
+      <button class="win-btn" id="winMin" title="Minimize">─</button>
+      <button class="win-btn" id="winMax" title="Maximize">□</button>
+      <button class="win-btn close" id="winClose" title="Close">✕</button>
+    </div>
+
+    <!-- HOME -->
+    <section class="page active" id="page-home">
+      <div class="hero">
+        <div class="hero-content">
+          <div class="badge" id="heroTag">SERIES S</div>
+          <h1>Grand Theft Auto VI</h1>
+          <div class="hero-sub" id="heroSummary">1920x1080 / FSR quality / FG 2x / Лимит 60</div>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-play" id="btnPlay">▶ &nbsp; <span data-i18n="play">ИГРАТЬ</span></button>
+            <button class="btn btn-glass" id="btnWarm" data-i18n="warm">Прогреть кэш</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="vram-strip">
+        <div class="vram-info">
+          <div class="vram-top">
+            <div class="vram-left"><strong id="gpuName">GPU</strong> &nbsp;·&nbsp; <span id="vramHint">—</span></div>
+            <div class="vram-free" id="vramFree">—</div>
+          </div>
+          <div class="track"><div class="bar" id="vramBar"></div></div>
+        </div>
+        <button class="btn" id="btnClean" data-i18n="clean_vram">Очистить VRAM</button>
+        <button class="btn" id="btnRefreshVram" style="width:36px;padding:0;font-size:15px" title="Refresh">↻</button>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="page-settings">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="settings_title">Графика и производительность</h2>
+          <p data-i18n="settings_note">Перед сохранением создаётся резервная копия. Тема синхронизируется с оверлеем F9/F10.</p>
+        </div>
+        <div class="pill-group">
+          <button class="pill" data-lang="ru">RU</button>
+          <button class="pill" data-lang="en">EN</button>
+          <div class="divider-v"></div>
+          <button class="pill" data-theme-btn="vice">Vice</button>
+          <button class="pill" data-theme-btn="obsidian">Obsidian</button>
+          <button class="pill" data-theme-btn="leonida">Leonida</button>
+          <button class="pill" data-theme-btn="ocean">Ocean</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="fields-grid" id="fieldsGrid"></div>
+        <div class="settings-extra">
+          <div class="advisor-row">
+            <span data-i18n="advisor">Советник</span>
+            <select class="select" id="advisorSel"></select>
+          </div>
+          <div class="toggles">
+            <label class="toggle">
+              <input type="checkbox" id="chkGpuProfile" />
+              <span class="switch"></span>
+              <span data-i18n="gpu_prof">Профилирование GPU</span>
+            </label>
+            <label class="toggle">
+              <input type="checkbox" id="chkResetKeep" />
+              <span class="switch"></span>
+              <span data-i18n="reset_keep">FSR 2x · без повтора при сбросе</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-foot">
+        <div class="page-foot-left">
+          <button class="btn" id="btnReload" data-i18n="reset">Сбросить правки</button>
+          <button class="btn" id="btnRestore" data-i18n="restore">Вернуть прошлые</button>
+        </div>
+        <button class="btn btn-primary" id="btnSave" data-i18n="save">Сохранить настройки</button>
+      </div>
+    </section>
+
+    <!-- MODS -->
+    <section class="page" id="page-mods">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="mods_title">Моды</h2>
+          <p data-i18n="mods_note">Автозагрузка .asi и .dll из папки vice8\mods\</p>
+        </div>
+        <div class="pill-group">
+          <label class="toggle" style="margin-right:10px">
+            <input type="checkbox" id="chkModsGlobal" checked />
+            <span class="switch"></span>
+            <span data-i18n="mods_enable">Включить моды</span>
+          </label>
+          <button class="btn" id="btnOpenMods" data-i18n="open_folder">Открыть папку</button>
+          <button class="btn" id="btnRefreshMods" style="width:36px;padding:0;font-size:15px" title="Refresh">↻</button>
+        </div>
+      </div>
+      <div class="mods-list" id="modsList"></div>
+    </section>
+
+    <!-- PC CHECK -->
+    <section class="page" id="page-diag">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="diag_title">Диагностика системы</h2>
+          <p data-i18n="diag_note">Автоматическая проверка железа, кэша шейдеров, файла подкачки и настроек RDNA 2.</p>
+        </div>
+        <button class="btn" id="btnRecheck" data-i18n="recheck">Обновить проверку</button>
+      </div>
+      <div class="diag-grid" id="diagGrid"></div>
+    </section>
+
+    <!-- TELEMETRY -->
+    <section class="page" id="page-telemetry">
+      <div class="page-head">
+        <div>
+          <h2 data-i18n="tele_title">Журнал заездов</h2>
+        </div>
+        <button class="btn" id="btnOpenRuns" data-i18n="open_folder">Открыть папку</button>
+      </div>
+
+      <div class="tele-layout">
+        <div class="runs-list" id="runsList"></div>
+        <div class="panel">
+          <div class="kpi-row">
+            <div class="kpi c1"><span data-i18n="k_native">Нативный FPS</span><strong id="kNative">—</strong></div>
+            <div class="kpi c2"><span data-i18n="k_shown">Вывод FPS</span><strong id="kShown">—</strong></div>
+            <div class="kpi c3"><span data-i18n="k_p99">P99 окон, мс</span><strong id="kP99">—</strong></div>
+            <div class="kpi c4"><span data-i18n="k_vram">Пик VRAM, МиБ</span><strong id="kVram">—</strong></div>
+          </div>
+          <div class="chart-head">
+            <span data-i18n="chart_title">Нативный FPS / активные окна</span>
+            <span id="chartRange" style="color:var(--cyan);font-family:Consolas,monospace">—</span>
+          </div>
+          <div class="chart-box">
+            <svg id="fpsSvg" viewBox="0 0 600 92" preserveAspectRatio="none" style="width:100%;height:100%">
+              <defs>
+                <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#38e4c6" stop-opacity="0.32"/>
+                  <stop offset="100%" stop-color="#38e4c6" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0 23 H600 M0 46 H600 M0 69 H600" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+              <path id="fpsArea" fill="url(#areaGrad)" d=""/>
+              <path id="fpsLine" fill="none" stroke="#38e4c6" stroke-width="2" stroke-linejoin="round" d=""/>
+            </svg>
+          </div>
+          <div class="report-box" id="reportBox"></div>
+        </div>
+      </div>
+
+      <div class="page-foot">
+        <div class="page-foot-left">
+          <button class="btn" id="btnShowRun" data-i18n="run_files">Файлы заезда</button>
+          <button class="btn" id="btnRescan" data-i18n="rescan">Обновить журнал</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- UPDATE MODAL -->
+<div class="modal-bg" id="updModal">
+  <div class="modal">
+    <h3 id="updModalTitle">Update</h3>
+    <pre id="updModalNotes"></pre>
+    <div class="modal-actions">
+      <button class="btn" id="updClose" data-i18n="close">Закрыть</button>
+      <button class="btn btn-primary" id="updOpen" data-i18n="open_release">Открыть релиз</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let reqId = 1;
+const pending = new Map();
+function call(cmd, data = {}) {
+  return new Promise((resolve, reject) => {
+    const id = reqId++;
+    pending.set(id, { resolve, reject });
+    window.ipc.postMessage(JSON.stringify({ id, cmd, data }));
+  });
+}
+window.__vice8_reply = (id, ok, payload) => {
+  const p = pending.get(id);
+  if (!p) return;
+  pending.delete(id);
+  ok ? p.resolve(payload) : p.reject(payload);
+};
+
+const I18N = {
+  ru: {
+    nav: "НАВИГАЦИЯ", home: "Главная", settings: "Настройки", mods: "Моды", diag: "Диагностика", saves: "Сохранения", telemetry: "Телеметрия",
+    check_upd: "Обновить с GitHub", play: "ИГРАТЬ", warm: "Прогреть кэш", clean_vram: "Очистить VRAM",
+    settings_title: "Графика и производительность",
+    settings_note: "Перед сохранением создаётся резервная копия. Тема синхронизируется с оверлеем F9/F10.",
+    advisor: "Советник", gpu_prof: "Профилирование GPU", reset_keep: "FSR 2x · без повтора при сбросе",
+    reset: "Сбросить правки", restore: "Вернуть прошлые", save: "Сохранить настройки",
+    diag_title: "Диагностика системы", diag_note: "Автоматическая проверка железа, кэша шейдеров, файла подкачки и настроек RDNA 2.",
+    recheck: "Обновить проверку", tele_title: "Журнал заездов", open_folder: "Открыть папку",
+    k_native: "Нативный FPS", k_shown: "Вывод FPS", k_p99: "P99 окон, мс", k_vram: "Пик VRAM, МиБ",
+    chart_title: "Нативный FPS / активные окна", run_files: "Файлы заезда", rescan: "Обновить журнал",
+    close: "Закрыть", open_release: "Открыть релиз", limit: "Лимит", saved: "Настройки сохранены!",
+    restored: "Прошлый профиль восстановлен.", launching: "Запуск VICE8…", warming: "Прогрев шейдеров…",
+    free: "Свободно", used: "Занято", headroom: "Запас", need: "Не хватает", unit: "МиБ",
+    up_to_date: "Актуально", checking: "Проверка GitHub…", upd_avail: "Доступна", no_net: "Нет связи с GitHub",
+    adv: ["Авто · предупреждения", "Всегда показывать", "Тихо · только отчёт", "Выключен"],
+    diag_names: { gpu: "Видеокарта и VRAM", ram: "ОЗУ и файл подкачки", cache: "Кэш шейдеров и пайплайнов", disk: "Свободное место на диске", rdna2: "Безопасный профиль RDNA 2", game: "Файлы игры" },
+    mods_title: "Моды", mods_note: "Автозагрузка .asi и .dll из папки vice8\\mods\\", mods_enable: "Включить моды",
+    mods_empty: "В папке vice8\\mods\\ пока нет модов. Положите сюда файлы .asi или .dll и нажмите ↻.",
+  },
+  en: {
+    nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry",
+    check_upd: "Check updates", play: "PLAY", warm: "Pre-warm cache", clean_vram: "Free VRAM",
+    settings_title: "Graphics & Performance",
+    settings_note: "A backup is created before saving. Theme syncs live to the in-game F9/F10 overlay.",
+    advisor: "Advisor", gpu_prof: "GPU profiling", reset_keep: "FSR 2x · no repeat on reset",
+    reset: "Reset changes", restore: "Restore previous", save: "Save settings",
+    diag_title: "PC Check", diag_note: "Live health check for GPU, RAM/pagefile, shader cache, disk space, and RDNA 2 safety.",
+    recheck: "Re-check", tele_title: "Run History", open_folder: "Open folder",
+    k_native: "Native FPS", k_shown: "Presented FPS", k_p99: "Window P99, ms", k_vram: "Peak VRAM, MiB",
+    chart_title: "Native FPS / active windows", run_files: "Run files", rescan: "Refresh list",
+    close: "Close", open_release: "Open release", limit: "Limit", saved: "Settings saved!",
+    restored: "Previous profile restored.", launching: "Launching VICE8…", warming: "Pre-warming shaders…",
+    free: "Free", used: "Used", headroom: "Headroom", need: "Need", unit: "MiB",
+    up_to_date: "Up to date", checking: "Checking GitHub…", upd_avail: "Update:", no_net: "GitHub unreachable",
+    adv: ["Auto · warnings only", "Always show", "Silent · report only", "Off"],
+    diag_names: { gpu: "GPU & VRAM", ram: "RAM & Pagefile", cache: "Shader & Pipeline Cache", disk: "Disk Space", rdna2: "RDNA 2 Safety Profile", game: "Game Files" },
+    mods_title: "Mods", mods_note: "Auto-load .asi and .dll plugins from vice8\\mods\\", mods_enable: "Enable mods",
+    mods_empty: "No mods found in vice8\\mods\\ yet. Drop .asi or .dll files there and click ↻.",
+  }
+};
+
+const FIELD_DEFS = [
+  ["frame_rate", "Лимит FPS", "FPS Limit", ["30","40","60","default"]],
+  ["frame_generation", "Генерация кадров", "Frame Generation", ["off","2x"]],
+  ["upscaler_mode", "Качество FSR", "FSR Quality", ["native","quality","balanced","performance"]],
+  ["upscaler_sharpening", "Резкость", "Sharpening", ["off","0.2","0.4","0.5","0.6","0.8"]],
+  ["texture_detail", "Детализация текстур", "Texture Detail", ["1 level down","2 levels down"]],
+  ["motion_blur", "Размытие движения", "Motion Blur", ["off","on"]],
+  ["stream_budget", "Стриминг, МиБ", "Streaming, MiB", ["2000","2200"]],
+  ["anisotropy", "Анизотропная фильтрация", "Anisotropy", ["4","8","16"]],
+  ["rt_fast_trace", "Трассировка лучей", "Ray Tracing", ["tlasonly","all","default"]],
+  ["list_priority", "Приоритет трансляторов", "Translator Priority", ["demand","above","normal"]],
+  ["thin_boost", "Ускорение ожидания", "Wait Boost", ["above","highest"]],
+  ["dstorage_yield_ms", "DirectStorage, мс", "DirectStorage, ms", ["0","4","8"]],
+  ["alias_tiled", "Тайловый пул памяти", "Tiled Alias Pool", ["on","off"]],
+  ["even_pacing", "Ровный вывод кадров", "Even Frame Pacing", ["on","off"]],
+  ["perf_overlay", "Оверлей F9", "F9 Overlay", ["off","mini","large"]],
+];
+const VAL_MAP = {
+  ru: {"off":"Выкл.","on":"Вкл.","default":"По умолчанию","native":"Нативное","quality":"Качество","balanced":"Баланс","performance":"Производительность","1 level down":"На уровень ниже","2 levels down":"На два уровня ниже","tlasonly":"Только TLAS","all":"Все структуры","demand":"По запросу","above":"Выше обычного","normal":"Обычный","highest":"Максимальный","mini":"Компактный","large":"Полный"},
+  en: {"off":"Off","on":"On","default":"Default","native":"Native","quality":"Quality","balanced":"Balanced","performance":"Performance","1 level down":"1 level down","2 levels down":"2 levels down","tlasonly":"TLAS only","all":"All structures","demand":"On demand","above":"Above normal","normal":"Normal","highest":"Highest","mini":"Compact","large":"Full"}
+};
+const ADV_VALS = ["auto","always","silent","off"];
+
+let state = { lang: "ru", theme: "vice", settings: {}, busy: false };
+let lastVram = null, selectedRun = null, releaseUrl = "";
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__tt);
+  window.__tt = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function applyLang(lang, save = false) {
+  state.lang = lang;
+  const t = I18N[lang];
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const k = el.dataset.i18n;
+    if (t[k]) el.textContent = t[k];
+  });
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("active", b.dataset.lang === lang));
+  renderFields();
+  const adv = document.getElementById("advisorSel");
+  const idx = adv.selectedIndex >= 0 ? adv.selectedIndex : 0;
+  adv.innerHTML = t.adv.map((txt, i) => `<option value="${ADV_VALS[i]}">${txt}</option>`).join("");
+  adv.selectedIndex = idx;
+  updateHeroSummary();
+  if (lastVram) renderVram(lastVram);
+  if (save) call("set_lang", { lang }).catch(() => {});
+}
+
+function applyTheme(theme, save = false) {
+  state.theme = theme;
+  document.getElementById("app").dataset.theme = theme;
+  document.querySelectorAll("[data-theme-btn]").forEach(b => b.classList.toggle("active", b.dataset.themeBtn === theme));
+  if (save) call("set_theme", { theme }).catch(() => {});
+}
+
+function renderFields() {
+  const grid = document.getElementById("fieldsGrid");
+  const vm = VAL_MAP[state.lang];
+  grid.innerHTML = FIELD_DEFS.map(([key, ru, en, opts]) => {
+    const cur = state.settings[key] || opts[0];
+    const allOpts = opts.includes(cur) ? opts : [...opts, cur];
+    const label = state.lang === "en" ? en : ru;
+    const options = allOpts.map(v => `<option value="${v}" ${v === cur ? "selected" : ""}>${vm[v] || v}</option>`).join("");
+    return `<div class="field"><label>${label}</label><select data-key="${key}">${options}</select></div>`;
+  }).join("");
+}
+
+function collectSettings() {
+  const out = {};
+  document.querySelectorAll("#fieldsGrid select[data-key]").forEach(s => { out[s.dataset.key] = s.value; });
+  return out;
+}
+
+function updateHeroSummary() {
+  const s = state.settings;
+  if (!s.resolution) return;
+  const lim = I18N[state.lang].limit;
+  const chips = [
+    s.resolution,
+    `${(s.upscaler || "FSR").toUpperCase()} ${(s.upscaler_mode || "").toUpperCase()}`.trim(),
+    `FG ${(s.frame_generation || "off").toUpperCase()}`,
+    `${lim} ${s.frame_rate || "60"}`
+  ];
+  document.getElementById("heroSummary").innerHTML = chips.map(c => `<span class="spec-chip">${c}</span>`).join("");
+}
+
+function renderVram(v) {
+  lastVram = v;
+  const t = I18N[state.lang];
+  const free = Math.max(0, (v.total || 0) - (v.used || 0));
+  const pct = v.total > 0 ? Math.min(100, (v.used / v.total) * 100) : 0;
+  document.getElementById("gpuName").textContent = v.gpu_short || "GPU";
+  document.getElementById("vramFree").textContent = v.total > 0 ? `${t.free} ${free} ${t.unit}` : "—";
+  let hint = v.total > 0 ? `${t.used} ${v.used} / ${v.total} ${t.unit}` : (v.error || "—");
+  if (v.peak > 0 && v.total > 0) {
+    hint += free < v.peak ? `  ·  ${t.need} ${v.peak - free} ${t.unit}` : `  ·  ${t.headroom} +${free - v.peak} ${t.unit}`;
+  }
+  document.getElementById("vramHint").textContent = hint;
+  const bar = document.getElementById("vramBar");
+  bar.style.width = `${pct.toFixed(1)}%`;
+  bar.classList.toggle("warn", v.peak > 0 && free < v.peak);
+  document.getElementById("btnPlay").disabled = !!v.busy;
+  document.getElementById("btnWarm").disabled = !!v.busy;
+}
+
+async function refreshVram() {
+  try { renderVram(await call("get_vram")); } catch {}
+}
+
+async function loadMods() {
+  const res = await call("list_mods");
+  document.getElementById("chkModsGlobal").checked = !!res.enabled;
+  const box = document.getElementById("modsList");
+  const mods = res.mods || [];
+  if (!mods.length) {
+    box.innerHTML = `<div class="mods-empty">${I18N[state.lang].mods_empty}</div>`;
+    return;
+  }
+  box.innerHTML = mods.map(m => {
+    const size = m.size_kb >= 1024 ? `${(m.size_kb / 1024).toFixed(2)} MB` : `${m.size_kb} KB`;
+    return `
+      <div class="mod-row">
+        <div class="mod-meta">
+          <span class="mod-kind">${m.kind}</span>
+          <div>
+            <div class="mod-name">${m.name}</div>
+            <div class="mod-size">${m.file}  ·  ${size}</div>
+          </div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" data-mod-file="${m.file}" ${m.enabled ? "checked" : ""} />
+          <span class="switch"></span>
+        </label>
+      </div>`;
+  }).join("");
+  box.querySelectorAll("input[data-mod-file]").forEach(chk => {
+    chk.onchange = async () => {
+      try {
+        await call("toggle_mod", { file: chk.dataset.modFile });
+        loadMods();
+      } catch (e) { toast(String(e)); loadMods(); }
+    };
+  });
+}
+
+async function loadDiag() {
+  const grid = document.getElementById("diagGrid");
+  const items = await call("pc_check");
+  const names = I18N[state.lang].diag_names;
+  grid.innerHTML = items.map(it => `
+    <div class="diag-card">
+      <div class="diag-icon ${it.ok ? "ok" : "warn"}">${it.ok ? "✓" : "!"}</div>
+      <div class="diag-body">
+        <h3>${names[it.id] || it.id}</h3>
+        <p>${it.val}</p>
+      </div>
+    </div>`).join("");
+}
+
+async function loadRuns() {
+  const list = await call("list_runs");
+  const box = document.getElementById("runsList");
+  box.innerHTML = list.map(r => {
+    const label = r.name.replace(/^\d{4}-(\d\d)-(\d\d)_(\d\d)(\d\d)\d\d_/, "$2.$1  $3:$4   ");
+    return `<div class="run-item" data-path="${r.path}" title="${r.name}">${label}</div>`;
+  }).join("");
+  box.querySelectorAll(".run-item").forEach(el => {
+    el.onclick = () => selectRun(el.dataset.path, el);
+  });
+  if (list.length) selectRun(list[0].path, box.querySelector(".run-item"));
+}
+
+async function selectRun(path, el) {
+  selectedRun = path;
+  document.querySelectorAll(".run-item").forEach(i => i.classList.remove("active"));
+  if (el) el.classList.add("active");
+  const m = await call("get_run_metrics", { path });
+  document.getElementById("kNative").textContent = m.native || "—";
+  document.getElementById("kShown").textContent = m.shown || "—";
+  document.getElementById("kP99").textContent = m.p99 || "—";
+  document.getElementById("kVram").textContent = m.vram || "—";
+  const fps = m.fps || [];
+  const line = document.getElementById("fpsLine");
+  const area = document.getElementById("fpsArea");
+  if (fps.length > 1) {
+    const min = Math.min(...fps), max = Math.max(...fps);
+    document.getElementById("chartRange").textContent = `${min} – ${max} FPS`;
+    const top = Math.max(1, max);
+    const pts = fps.map((v, i) => [600 * i / (fps.length - 1), 88 - 80 * v / top]);
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+    line.setAttribute("d", d);
+    area.setAttribute("d", `${d} L600,92 L0,92 Z`);
+  } else {
+    document.getElementById("chartRange").textContent = "—";
+    line.setAttribute("d", ""); area.setAttribute("d", "");
+  }
+  const head = `${m.pressure || ""}\n\nCPU prep: ${m.prep} ms   ·   Shared: ${m.shared} MiB   ·   Hitches: ${m.hitches}\n>25 ms: ${m.late}   ·   WARN: ${m.warnings}   ·   ERROR: ${m.errors}`;
+  document.getElementById("reportBox").textContent = head + (m.advisor_md ? `\n\n${m.advisor_md}` : "");
+}
+
+// Nav
+document.querySelectorAll(".nav-item[data-page]").forEach(btn => {
+  btn.onclick = () => {
+    const pg = btn.dataset.page;
+    document.querySelectorAll(".nav-item[data-page]").forEach(b => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === `page-${pg}`));
+    if (pg === "mods") loadMods();
+    if (pg === "diag") loadDiag();
+    if (pg === "telemetry") loadRuns();
+  };
+});
+document.getElementById("btnOpenMods").onclick = () => call("open_folder", { kind: "mods" });
+document.getElementById("btnRefreshMods").onclick = loadMods;
+document.getElementById("chkModsGlobal").onchange = async (e) => {
+  await call("set_mods_enabled", { enabled: e.target.checked });
+};
+document.getElementById("btnSavesNav").onclick = () => call("open_folder", { kind: "saves" });
+document.getElementById("btnOpenRuns").onclick = () => call("open_folder", { kind: "runs" });
+document.getElementById("btnShowRun").onclick = () => selectedRun && call("open_folder", { path: selectedRun });
+document.getElementById("btnRescan").onclick = loadRuns;
+document.getElementById("btnRecheck").onclick = loadDiag;
+
+// Window controls & drag
+document.getElementById("winMin").onclick = () => call("win_min");
+document.getElementById("winMax").onclick = () => call("win_max");
+document.getElementById("winClose").onclick = () => call("win_close");
+["dragTop", "dragBrand"].forEach(id => {
+  document.getElementById(id).addEventListener("mousedown", e => { if (e.button === 0) call("win_drag"); });
+});
+
+// Theme & language
+document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => applyLang(b.dataset.lang, true));
+document.querySelectorAll("[data-theme-btn]").forEach(b => b.onclick = () => applyTheme(b.dataset.themeBtn, true));
+
+// Actions
+document.getElementById("btnClean").onclick = () => call("clean_vram").catch(e => toast(String(e)));
+document.getElementById("btnRefreshVram").onclick = refreshVram;
+document.getElementById("btnSave").onclick = async () => {
+  try {
+    const st = await call("save_settings", collectSettings());
+    state.settings = st.settings;
+    document.getElementById("btnRestore").disabled = !st.has_backup;
+    updateHeroSummary();
+    toast(I18N[state.lang].saved);
+  } catch (e) { toast(String(e)); }
+};
+document.getElementById("btnReload").onclick = async () => {
+  const st = await call("get_state");
+  state.settings = st.settings; renderFields(); updateHeroSummary();
+};
+document.getElementById("btnRestore").onclick = async () => {
+  try {
+    const st = await call("restore_settings");
+    state.settings = st.settings; renderFields(); updateHeroSummary();
+    toast(I18N[state.lang].restored);
+  } catch (e) { toast(String(e)); }
+};
+document.getElementById("btnPlay").onclick = async () => {
+  try {
+    await call("launch_game", {
+      advisor: document.getElementById("advisorSel").value,
+      gpu_profile: document.getElementById("chkGpuProfile").checked,
+      fsr_reset_keep: document.getElementById("chkResetKeep").checked
+    });
+    toast(I18N[state.lang].launching);
+    setTimeout(refreshVram, 1500);
+  } catch (e) { toast(String(e)); }
+};
+document.getElementById("btnWarm").onclick = async () => {
+  try {
+    await call("warm_shaders", {});
+    toast(I18N[state.lang].warming);
+    setTimeout(refreshVram, 1500);
+  } catch (e) { toast(String(e)); }
+};
+
+// Updater
+document.getElementById("btnUpdate").onclick = async () => {
+  const el = document.getElementById("updState");
+  const t = I18N[state.lang];
+  el.className = "upd-state"; el.textContent = t.checking;
+  try {
+    const r = await call("check_update");
+    if (!r.has_update) {
+      el.className = "upd-state ok"; el.textContent = `${t.up_to_date} · v${r.current}`;
+    } else {
+      releaseUrl = r.url;
+      el.className = "upd-state new"; el.textContent = `${t.upd_avail} ${r.tag}`;
+      document.getElementById("updModalTitle").textContent = `VICE8 ${r.tag}`;
+      document.getElementById("updModalNotes").textContent = r.notes || "";
+      document.getElementById("updModal").classList.add("open");
+    }
+  } catch {
+    el.className = "upd-state"; el.textContent = t.no_net;
+  }
+};
+document.getElementById("updClose").onclick = () => document.getElementById("updModal").classList.remove("open");
+document.getElementById("updOpen").onclick = () => {
+  if (releaseUrl) call("open_url", { url: releaseUrl });
+  document.getElementById("updModal").classList.remove("open");
+};
+
+// Boot
+(async () => {
+  try {
+    const st = await call("get_state");
+    state.settings = st.settings || {};
+    document.getElementById("verText").textContent = `v${st.version}`;
+    document.getElementById("btnRestore").disabled = !st.has_backup;
+    applyTheme(st.theme || "vice");
+    applyLang(st.lang || "ru");
+    refreshVram();
+    setInterval(refreshVram, 4000);
+  } catch (e) { toast(String(e)); }
+})();
+</script>
+</body>
+</html>

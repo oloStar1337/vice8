@@ -48,7 +48,19 @@ $fields=[ordered]@{
 }
 $gameKeys=@('frame_generation','upscaler_mode','upscaler_sharpening','texture_detail','motion_blur')
 $boxes=@{}
-$names=@{'1 level down'='На уровень ниже';'2 levels down'='На два уровня ниже';'off'='Выкл.';'on'='Вкл.';'quality'='Качество';'native'='Нативное';'balanced'='Баланс';'performance'='Производительность';'demand'='По запросу';'normal'='Обычный';'above'='Выше обычного';'highest'='Максимальный';'default'='По умолчанию';'tlasonly'='Только TLAS';'all'='Все структуры';'mini'='Компактный';'large'='Полный'}
+$fieldLabels=@{}
+$langFile=Join-Path $PSScriptRoot 'lang.txt'
+$script:lang=if(Test-Path -LiteralPath $langFile){([IO.File]::ReadAllText($langFile)).Trim().ToLowerInvariant()}else{'ru'}
+if($script:lang -notin 'ru','en'){$script:lang='ru'}
+$namesRu=@{'1 level down'='На уровень ниже';'2 levels down'='На два уровня ниже';'off'='Выкл.';'on'='Вкл.';'quality'='Качество';'native'='Нативное';'balanced'='Баланс';'performance'='Производительность';'demand'='По запросу';'normal'='Обычный';'above'='Выше обычного';'highest'='Максимальный';'default'='По умолчанию';'tlasonly'='Только TLAS';'all'='Все структуры';'mini'='Компактный';'large'='Полный'}
+$namesEn=@{'1 level down'='1 level down';'2 levels down'='2 levels down';'off'='Off';'on'='On';'quality'='Quality';'native'='Native';'balanced'='Balanced';'performance'='Performance';'demand'='On demand';'normal'='Normal';'above'='Above normal';'highest'='Highest';'default'='Default';'tlasonly'='TLAS only';'all'='All structures';'mini'='Compact';'large'='Full'}
+$fieldLabelsEn=@{
+'frame_rate'='FPS Limit';'frame_generation'='Frame Generation';'upscaler_mode'='FSR Quality';'upscaler_sharpening'='Sharpening';
+'texture_detail'='Texture Detail';'motion_blur'='Motion Blur';'stream_budget'='Streaming, MiB';'anisotropy'='Anisotropy';
+'rt_fast_trace'='Ray Tracing';'list_priority'='Translator Priority';'thin_boost'='Wait Boost';'dstorage_yield_ms'='DirectStorage, ms';
+'alias_tiled'='Tiled Alias Pool';'even_pacing'='Even Frame Pacing';'perf_overlay'='F9 Overlay'
+}
+$names=if($script:lang -eq 'en'){$namesEn}else{$namesRu}
 function Add-Choice($c,$v){
     $item=[Windows.Controls.ComboBoxItem]::new()
     $item.Tag=$v
@@ -67,9 +79,12 @@ foreach($key in $fields.Keys){
     foreach($v in $items[1..($items.Count-1)]){Add-Choice $c $v}
     $c.Add_SelectionChanged({if($script:loaded){$script:pending=$true;$ui.Status.Text='Есть несохранённые изменения.'}})
     $boxes[$key]=$c
+    $fieldLabels[$key]=$lbl
     $null=$p.Children.Add($lbl);$null=$p.Children.Add($c);$null=$ui.Fields.Children.Add($p)
 }
-foreach($a in 'Авто  ·  только предупреждения','Всегда показывать','Тихо  ·  только отчёт','Выключен'){$null=$ui.Advisor.Items.Add($a)}
+$advisorRu=@('Авто  ·  только предупреждения','Всегда показывать','Тихо  ·  только отчёт','Выключен')
+$advisorEn=@('Auto  ·  warnings only','Always show','Silent  ·  report only','Off')
+foreach($a in $advisorRu){$null=$ui.Advisor.Items.Add($a)}
 $ui.Advisor.SelectedIndex=0
 function Read-Values($file){
     $map=@{}
@@ -102,7 +117,8 @@ function Read-Profile {
         $boxes[$k].SelectedValue=$v
     }
     $v=$script:values
-    $ui.Summary.Text="$($v.resolution)   /   $($v.upscaler.ToUpper()) $($v.upscaler_mode)   /   FG $($v.frame_generation)   /   Лимит $($v.frame_rate)"
+    $limitWord=if($script:lang -eq 'en'){'Limit'}else{'Лимит'}
+    $ui.Summary.Text="$($v.resolution)   /   $($v.upscaler.ToUpper()) $($v.upscaler_mode)   /   FG $($v.frame_generation)   /   $limitWord $($v.frame_rate)"
     $script:pending=$false
     $script:loaded=$true
     $ui.Status.Text="Профиль загружен   ·   Стриминг $($v.stream_budget) МиБ"
@@ -186,15 +202,18 @@ function Update-Card {
         $card=Get-RadeonUsage
         $script:lastCard=$card
         $free=$card.Total-$card.Used
-        $ui.Vram.Text="Свободно $free МиБ"
+        $en=($script:lang -eq 'en')
+        $unit=if($en){'MiB'}else{'МиБ'}
+        $ui.Vram.Text=if($en){"Free $free $unit"}else{"Свободно $free $unit"}
         Update-Gauge
         $peak=if(Test-Busy){0}else{Get-RecentPeak}
         $ui.Bar.Background=if($free -lt $peak){$win.Resources['VramWarn']}else{$win.Resources['VramGood']}
-        $ui.Hint.Text="Занято $($card.Used) из $($card.Total) МиБ. "+$(if(!$peak){'Расход всех процессов.'}elseif($free -lt $peak){"До пика $peak МиБ не хватает $($peak-$free) МиБ."}else{"Запас над пиком $peak МиБ — $($free-$peak) МиБ."})
+        $usedTxt=if($en){"Used $($card.Used) / $($card.Total) $unit"}else{"Занято $($card.Used) / $($card.Total) $unit"}
+        $ui.Hint.Text=$usedTxt+$(if(!$peak){''}elseif($free -lt $peak){if($en){"  ·  Need $($peak-$free) $unit"}else{"  ·  Не хватает $($peak-$free) $unit"}}else{if($en){"  ·  Headroom +$($free-$peak) $unit"}else{"  ·  Запас +$($free-$peak) $unit"}})
         if((Get-Process llama-server -ErrorAction SilentlyContinue) -and $free -lt $peak){
-            $ui.Hint.Text="Работает локальная модель. До пика раннера не хватает $($peak-$free) МиБ."
+            $ui.Hint.Text=if($en){"Local LLM active · Need $($peak-$free) $unit"}else{"Работает локальная модель · Не хватает $($peak-$free) $unit"}
         }
-    }catch{$script:lastCard=$null;$ui.Vram.Text='Нет данных';$ui.Hint.Text=$_.Exception.Message;$ui.Bar.Width=0}
+    }catch{$script:lastCard=$null;$ui.Vram.Text=if($script:lang -eq 'en'){'No data'}else{'Нет данных'};$ui.Hint.Text=$_.Exception.Message;$ui.Bar.Width=0}
 }
 function Initialize-Launcher {
     $installed=if(Test-Path "$main\bin\vice8.exe"){(Get-FileHash "$main\bin\vice8.exe").Hash}
@@ -204,8 +223,7 @@ function Initialize-Launcher {
         if($installed -and (Test-Path $candidate) -and (Get-FileHash $candidate).Hash -eq $installed){$version=$tag;break}
     }
     $script:isRC=[bool]$version
-    $arch=if($script:hw -and $script:hw.CpuArch){$script:hw.CpuArch}else{'X86-64'}
-    $ui.Build.Text=if($version -eq 'vice8-1.0.0'){"v1.0  /  $arch"}elseif($version){($version -replace '-rc',' RC')+"  /  $arch"}else{"v1.0  /  $arch"}
+    $ui.Build.Text=if($version -eq 'vice8-1.0.0'){'v1.0.0'}elseif($version){$version}else{'v1.0.0'}
     $ui.ResetKeep.Visibility=if($script:isRC){'Visible'}else{'Collapsed'}
     $script:root=$main
     $script:opt="$dev\dev-options-4.7.ini"
@@ -322,6 +340,94 @@ function Set-Theme([string]$name,[switch]$Save){
     Select-Tab $script:tab
     if($Save -and !$Check){[IO.File]::WriteAllText($themeFile,$name,[Text.UTF8Encoding]::new($false))}
 }
+$script:currentVersion='1.0.0'
+$script:repoSlug='oloStar1337/vice8'
+function Test-GitHubUpdate {
+    $ui.UpdateState.Text='Проверка GitHub…'
+    try {
+        [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+        $resp=Invoke-RestMethod -Uri "https://api.github.com/repos/$($script:repoSlug)/releases/latest" -Headers @{'User-Agent'='VICE8-Launcher'} -TimeoutSec 5
+        $latest=([string]$resp.tag_name).Trim()
+        $clean=$latest -replace '^v',''
+        if(!$clean){throw 'Пустой тег'}
+        if($clean -eq $script:currentVersion){
+            $ui.UpdateState.Text="Актуально · v$($script:currentVersion)"
+            $ui.UpdateState.Foreground=[Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#38E4C6'))
+            $ui.Status.Text="Установлена актуальная версия VICE8 v$($script:currentVersion)."
+        }else{
+            $ui.UpdateState.Text="Доступна $latest"
+            $ui.UpdateState.Foreground=[Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#FF7BA8'))
+            if(Confirm-Action "Доступна новая версия $latest. Открыть страницу релиза на GitHub?"){
+                Start-Process ([string]$resp.html_url)
+            }
+        }
+    }catch{
+        $ui.UpdateState.Text='Нет связи с GitHub'
+        $ui.UpdateState.Foreground=[Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#FFB17A'))
+    }
+}
+$ui.CheckUpdate.Add_Click({if(!$Check){Test-GitHubUpdate}})
+function Set-Language([string]$lang,[switch]$Save){
+    if($lang -notin 'ru','en'){$lang='ru'}
+    $script:lang=$lang
+    $en=($lang -eq 'en')
+    $script:names=if($en){$namesEn}else{$namesRu}
+    $ui.TxtNavHead.Text=if($en){'NAVIGATION'}else{'НАВИГАЦИЯ'}
+    $ui.TxtNav0.Text=if($en){'Home'}else{'Главная'}
+    $ui.TxtNav1.Text=if($en){'Settings'}else{'Настройки'}
+    $ui.TxtSaves.Text=if($en){'Saves'}else{'Сохранения'}
+    $ui.TxtNav2.Text=if($en){'Telemetry'}else{'Телеметрия'}
+    $ui.Play.Content=if($en){'▶    PLAY'}else{'▶    ИГРАТЬ'}
+    $ui.Warm.Content=if($en){'Pre-warm cache'}else{'Прогреть кэш'}
+    $ui.Clean.Content=if($en){'Free VRAM'}else{'Очистить VRAM'}
+    $ui.CheckUpdate.Content=if($en){'Check updates'}else{'Обновить с GitHub'}
+    $ui.TxtSettingsTitle.Text=if($en){'Graphics & Performance'}else{'Графика и производительность'}
+    $ui.EditNote.Text=if($en){'A backup copy is created before saving settings.'}else{'Перед сохранением настроек создаётся резервная копия.'}
+    $ui.TxtAdvisor.Text=if($en){'Advisor'}else{'Советник'}
+    $ui.GpuProfile.Content=if($en){'GPU profiling'}else{'Профилирование GPU'}
+    $ui.ResetKeep.Content=if($en){'FSR 2x · no repeat on reset'}else{'FSR 2x · без повтора при сбросе'}
+    $ui.Reload.Content=if($en){'Reset changes'}else{'Сбросить правки'}
+    $ui.Restore.Content=if($en){'Restore previous'}else{'Вернуть прошлые настройки'}
+    $ui.Save.Content=if($en){'Save settings'}else{'Сохранить настройки'}
+    $ui.TxtTelemetryTitle.Text=if($en){'Run History'}else{'Журнал заездов'}
+    $ui.OpenRuns.Content=if($en){'Open folder'}else{'Открыть папку'}
+    $ui.TxtNativeFps.Text=if($en){'Native FPS'}else{'Нативный FPS'}
+    $ui.TxtShownFps.Text=if($en){'Presented FPS'}else{'Вывод FPS'}
+    $ui.TxtP99.Text=if($en){'Window P99, ms'}else{'P99 окон, мс'}
+    $ui.TxtPeakVram.Text=if($en){'Peak VRAM, MiB'}else{'Пик VRAM, МиБ'}
+    $ui.TxtChartTitle.Text=if($en){'Native FPS   /   active windows'}else{'Нативный FPS   /   активные окна'}
+    $ui.ShowRun.Content=if($en){'Run files'}else{'Файлы заезда'}
+    $ui.Rescan.Content=if($en){'Refresh list'}else{'Обновить журнал'}
+    $prevLoaded=$script:loaded; $script:loaded=$false
+    foreach($k in $fields.Keys){
+        $ruLabel=$fields[$k].Split('|')[0]
+        $fieldLabels[$k].Text=if($en -and $fieldLabelsEn.ContainsKey($k)){$fieldLabelsEn[$k]}else{$ruLabel}
+        foreach($it in $boxes[$k].Items){
+            $tag=[string]$it.Tag
+            $it.Content=if($script:names.ContainsKey($tag)){$script:names[$tag]}else{$tag}
+        }
+    }
+    $advIdx=$ui.Advisor.SelectedIndex
+    $ui.Advisor.Items.Clear()
+    foreach($a in $(if($en){$advisorEn}else{$advisorRu})){$null=$ui.Advisor.Items.Add($a)}
+    $ui.Advisor.SelectedIndex=if($advIdx -ge 0){$advIdx}else{0}
+    $script:loaded=$prevLoaded
+    $ui.LangRu.Background=if(!$en){$win.Resources['AccentSoft']}else{[Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#131929'))}
+    $ui.LangRu.Foreground=if(!$en){'#FFFFFF'}else{'#A8B2CD'}
+    $ui.LangRu.BorderBrush=if(!$en){$win.Resources['AccentSolid']}else{$win.Resources['BorderSubtle']}
+    $ui.LangEn.Background=if($en){$win.Resources['AccentSoft']}else{[Windows.Media.SolidColorBrush]::new([Windows.Media.ColorConverter]::ConvertFromString('#131929'))}
+    $ui.LangEn.Foreground=if($en){'#FFFFFF'}else{'#A8B2CD'}
+    $ui.LangEn.BorderBrush=if($en){$win.Resources['AccentSolid']}else{$win.Resources['BorderSubtle']}
+    if($script:values){
+        $v=$script:values
+        $limitWord=if($en){'Limit'}else{'Лимит'}
+        $ui.Summary.Text="$($v.resolution)   /   $($v.upscaler.ToUpper()) $($v.upscaler_mode)   /   FG $($v.frame_generation)   /   $limitWord $($v.frame_rate)"
+    }
+    if($script:lastCard){Update-Card}
+    if($Save -and !$Check){[IO.File]::WriteAllText($langFile,$lang,[Text.UTF8Encoding]::new($false))}
+}
+$ui.LangRu.Add_Click({Set-Language 'ru' -Save})
+$ui.LangEn.Add_Click({Set-Language 'en' -Save})
 $ui.WinMin.Add_Click({$win.WindowState='Minimized'})
 $ui.WinMax.Add_Click({$win.WindowState=if($win.WindowState -eq 'Maximized'){'Normal'}else{'Maximized'}})
 $ui.WinClose.Add_Click({$win.Close()})
@@ -422,6 +528,7 @@ function Resize-Launcher($width,$height){
 }
 $savedTheme=if(Test-Path -LiteralPath $themeFile){([IO.File]::ReadAllText($themeFile)).Trim()}else{'vice'}
 Set-Theme $savedTheme
+Set-Language $script:lang
 $ui.Track.Add_SizeChanged({Update-Gauge})
 $win.Content.Add_SizeChanged({param($sender,$eventArgs) Resize-Launcher $eventArgs.NewSize.Width $eventArgs.NewSize.Height})
 
@@ -479,9 +586,6 @@ function Update-Hardware {
     $hw=Get-HardwareInfo
     $script:hw=$hw
     $ui.GpuBadge.Text=$hw.Gpu
-    $ui.HwLine.Text=if($hw.RamGb -gt 0){"$($hw.Cpu)  •  $($hw.RamGb) GB"}else{$hw.Cpu}
-    $fullHw=if($hw.RamGb -gt 0){"$($hw.Cpu)  •  $($hw.RamGb) GB RAM  •  $($hw.Gpu)"}else{"$($hw.Cpu)  •  $($hw.Gpu)"}
-    $ui.HwLine.ToolTip=$fullHw
 }
 Update-Hardware
 $win.Add_Activated({if(!$script:worker){Update-Card}})
@@ -535,8 +639,7 @@ if($Check){
         Initialize-Launcher
     }
     if($Preview -and $PreviewRC){
-        $arch=if($script:hw -and $script:hw.CpuArch){$script:hw.CpuArch}else{'X86-64'}
-        $ui.Build.Text="v1.0  /  $arch"
+        $ui.Build.Text='v1.0.0'
         $ui.ResetKeep.Visibility='Visible'
     }
     foreach($page in 0,1,2){

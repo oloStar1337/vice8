@@ -294,6 +294,28 @@
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent">
+                            <Border x:Name="ChkBox" Width="17" Height="17" CornerRadius="5" Background="#141A2A" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1" VerticalAlignment="Center">
+                                <Path x:Name="ChkMark" Data="M3.5,8.5 L7,12 L13.5,5" Stroke="#FFFFFF" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChkBox" Property="BorderBrush" Value="{DynamicResource AccentSolid}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ChkBox" Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter TargetName="ChkBox" Property="BorderBrush" Value="Transparent"/>
+                                <Setter TargetName="ChkMark" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style TargetType="ScrollBar">
@@ -399,56 +421,52 @@
 
                         <!-- Navigation -->
                         <StackPanel Grid.Row="1">
-                            <TextBlock Text="НАВИГАЦИЯ" FontSize="10" FontWeight="Bold" Foreground="#5A6584" Margin="12,0,0,10"/>
+                            <TextBlock x:Name="TxtNavHead" Text="НАВИГАЦИЯ" FontSize="10" FontWeight="Bold" Foreground="#5A6584" Margin="12,0,0,10"/>
                             <Button x:Name="Nav0" Style="{StaticResource sideNavBtn}">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Width="15" Height="15" Stretch="Uniform" Data="M3,12 L12,3 L21,12 M5,10 L5,20 L19,20 L19,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,11,0"/>
-                                    <TextBlock Text="Главная" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNav0" Text="Главная" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="Nav1" Style="{StaticResource sideNavBtn}">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Width="15" Height="15" Stretch="Uniform" Data="M4,7 H20 M4,12 H20 M4,17 H20 M9,5 V9 M15,10 V14 M11,15 V19" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeStartLineCap="Round" Margin="0,0,11,0"/>
-                                    <TextBlock Text="Настройки" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNav1" Text="Настройки" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="Saves" Style="{StaticResource sideNavBtn}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Width="15" Height="15" Stretch="Uniform" Data="M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V18 A2,2 0 0 1 19,20 H5 A2,2 0 0 1 3,18 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeLineJoin="Round" Margin="0,0,11,0"/>
+                                    <TextBlock x:Name="TxtSaves" Text="Сохранения" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                             <Button x:Name="Nav2" Style="{StaticResource sideNavBtn}">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Width="15" Height="15" Stretch="Uniform" Data="M2,12 H7 L10,5 L14,19 L17,12 H22" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,11,0"/>
-                                    <TextBlock Text="Телеметрия" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="TxtNav2" Text="Телеметрия" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </StackPanel>
 
-                        <!-- Bottom theme switcher + build badge -->
+                        <!-- Bottom version + GitHub update check -->
                         <StackPanel Grid.Row="3">
-                            <TextBlock Text="ТЕМА ОФОРМЛЕНИЯ" FontSize="10" FontWeight="Bold" Foreground="#5A6584" Margin="6,0,0,8"/>
-                            <UniformGrid Columns="2" Margin="0,0,0,12">
-                                <Button x:Name="Theme0" Style="{StaticResource themePill}" Content="Vice" Margin="0,0,5,5"/>
-                                <Button x:Name="Theme1" Style="{StaticResource themePill}" Content="Obsidian" Margin="5,0,0,5"/>
-                                <Button x:Name="Theme2" Style="{StaticResource themePill}" Content="Leonida" Margin="0,0,5,0"/>
-                                <Button x:Name="Theme3" Style="{StaticResource themePill}" Content="Ocean" Margin="5,0,0,0"/>
-                            </UniformGrid>
-
-                            <Border Background="#0F1422" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="12,10">
+                            <Border Background="#0F1422" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="12" Padding="10,11">
                                 <StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <StackPanel Orientation="Horizontal" Margin="2,0,0,9">
                                         <Ellipse Width="7" Height="7" Fill="#38E4C6" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                        <TextBlock x:Name="Build" Text="v1.0  /  ZEN 4" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" Foreground="#DCE3F5"/>
+                                        <TextBlock x:Name="Build" Text="v1.0.0" FontSize="12" FontWeight="SemiBold" Foreground="#DCE3F5"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="HwLine" Text="Определение…" FontSize="10.5" Foreground="#6C7796" TextTrimming="CharacterEllipsis"/>
+                                    <Button x:Name="CheckUpdate" Height="30" FontSize="11" Padding="4,0" Content="Обновить с GitHub"/>
+                                    <TextBlock x:Name="UpdateState" Text="GitHub · oloStar1337/vice8" FontSize="10" Foreground="#5A6584" HorizontalAlignment="Center" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
                     </Grid>
                 </Border>
 
-                <!-- RIGHT CONTENT COLUMN -->
+                <!-- RIGHT CONTENT COLUMN (FULL HEIGHT, NO FOOTER BAR) -->
                 <Grid Grid.Column="1">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="34"/>
-                    </Grid.RowDefinitions>
+                    <TextBlock x:Name="Status" Visibility="Collapsed"/>
 
                     <!-- OVERLAID FRAMELESS WINDOW CONTROLS -->
                     <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,28,34,0" Panel.ZIndex="10" Background="#99090D17" BorderBrush="#33FFFFFF" BorderThickness="1" CornerRadius="9" Padding="2">
@@ -460,19 +478,19 @@
                     </Border>
 
                     <!-- MAIN CONTENT AREA (TOP FLUSH WITH SIDEBAR LOGO AT y=18) -->
-                    <Grid Grid.Row="0" Margin="24,18,24,14">
+                    <Grid Margin="24,18,24,18">
                         <!-- PAGE 0: HOME -->
                         <Grid x:Name="Page0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*"/>
-                                <RowDefinition Height="16"/>
-                                <RowDefinition Height="204"/>
+                                <RowDefinition Height="14"/>
+                                <RowDefinition Height="76"/>
                             </Grid.RowDefinitions>
 
-                            <!-- HERO BANNER -->
+                            <!-- HERO BANNER (CINEMA FULL-BLEED) -->
                             <Border CornerRadius="16" BorderBrush="{DynamicResource BorderStrong}" BorderThickness="1" RenderOptions.BitmapScalingMode="HighQuality" ClipToBounds="True">
                                 <Border.Background>
-                                    <ImageBrush x:Name="Art" Stretch="UniformToFill" AlignmentY="Bottom"/>
+                                    <ImageBrush x:Name="Art" Stretch="UniformToFill" AlignmentX="Right" AlignmentY="Center"/>
                                 </Border.Background>
                                 <Border CornerRadius="15">
                                     <Border.Background>
@@ -483,8 +501,8 @@
                                             <GradientStop Color="#0007090F" Offset="0.92"/>
                                         </LinearGradientBrush>
                                     </Border.Background>
-                                    <Grid Margin="32,24">
-                                        <StackPanel VerticalAlignment="Center">
+                                    <Grid Margin="36,0,36,36">
+                                        <StackPanel VerticalAlignment="Bottom">
                                             <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                                                 <Border Background="{DynamicResource AccentSoft}" BorderBrush="#66FF4D88" BorderThickness="1" CornerRadius="6" Padding="9,3">
                                                     <TextBlock x:Name="HeroTag" Foreground="#FFB0CA" FontSize="11" FontWeight="Bold" Text="SERIES S"/>
@@ -501,94 +519,80 @@
                                 </Border>
                             </Border>
 
-                            <!-- BOTTOM CARDS (50/50 EXACT SPLIT) -->
-                            <Grid Grid.Row="2">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="16"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
+                            <!-- SINGLE SLIM SUMMARY STRIP -->
+                            <Border Grid.Row="2" Style="{StaticResource panel}" Padding="18,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
 
-                                <!-- QUICK ACTIONS -->
-                                <Border Style="{StaticResource panel}">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="*"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Text="Быстрые действия" Style="{StaticResource head}" VerticalAlignment="Center"/>
-
-                                        <Grid Grid.Row="1" VerticalAlignment="Center">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="Советник" FontSize="13" FontWeight="SemiBold" Foreground="#DCE3F5" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                                            <ComboBox Grid.Column="1" x:Name="Advisor" Height="36" VerticalAlignment="Center"/>
-                                        </Grid>
-
-                                        <UniformGrid Grid.Row="2" Columns="2">
-                                            <Button x:Name="Saves" Height="38" Content="Сохранения" Padding="12,0" Margin="0,0,6,0"/>
-                                            <Button x:Name="Config" Height="38" Content="Графика  ›" Padding="12,0" Margin="6,0,0,0" Background="#1A243A" BorderBrush="#2D3E63"/>
-                                        </UniformGrid>
-                                    </Grid>
-                                </Border>
-
-                                <!-- VRAM MONITOR -->
-                                <Border Grid.Column="2" Style="{StaticResource panel}">
-                                    <Grid>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto"/>
-                                            <RowDefinition Height="*"/>
-                                            <RowDefinition Height="Auto"/>
-                                        </Grid.RowDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
                                         <Grid>
-                                            <TextBlock Text="Видеопамять" Style="{StaticResource head}" VerticalAlignment="Center"/>
-                                            <Border Background="#11272D" BorderBrush="#1F4E56" BorderThickness="1" CornerRadius="6" Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <TextBlock x:Name="GpuBadge" Text="GPU" Foreground="#4CE4CF" FontSize="10" FontWeight="Bold"/>
-                                            </Border>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="GpuBadge" Text="GPU" Foreground="#4CE4CF" FontSize="12" FontWeight="SemiBold"/>
+                                                <TextBlock Text="  ·  " Foreground="#4D5775" FontSize="12"/>
+                                                <TextBlock x:Name="Hint" Foreground="#9EA8C4" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="Vram" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFF" Text="Замер…" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                         </Grid>
+                                        <Border x:Name="Track" Height="6" Background="#1B2235" CornerRadius="3" ClipToBounds="True" Margin="0,9,0,0">
+                                            <Border x:Name="Bar" Background="{DynamicResource VramGood}" HorizontalAlignment="Left" CornerRadius="3" Width="0"/>
+                                        </Border>
+                                    </StackPanel>
 
-                                        <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                                            <TextBlock x:Name="Vram" FontSize="24" FontWeight="Bold" Foreground="#FFFFFF" Text="Замер…" Margin="0,0,0,8"/>
-                                            <Border x:Name="Track" Height="8" Background="#1B2235" CornerRadius="4" ClipToBounds="True">
-                                                <Border x:Name="Bar" Background="{DynamicResource VramGood}" HorizontalAlignment="Left" CornerRadius="4" Width="0"/>
-                                            </Border>
-                                            <TextBlock x:Name="Hint" Style="{StaticResource caption}" FontSize="11.5" Margin="0,8,0,0" Height="32" TextWrapping="Wrap" LineHeight="15.5"/>
-                                        </StackPanel>
-
-                                        <UniformGrid Grid.Row="2" Columns="2">
-                                            <Button x:Name="Clean" Height="38" Content="Освободить VRAM" Padding="10,0" Margin="0,0,6,0"/>
-                                            <Button x:Name="Refresh" Height="38" Content="Обновить" Padding="10,0" Margin="6,0,0,0"/>
-                                        </UniformGrid>
-                                    </Grid>
-                                </Border>
-                            </Grid>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                                        <Button x:Name="Clean" Height="34" FontSize="12" Padding="13,0" Content="Очистить VRAM" Margin="0,0,8,0"/>
+                                        <Button x:Name="Refresh" Width="34" Height="34" FontSize="14" Padding="0" Content="↻" ToolTip="Обновить VRAM"/>
+                                        <Button x:Name="Config" Visibility="Collapsed" Content="Графика"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
                         </Grid>
 
                         <!-- PAGE 1: SETTINGS -->
                         <Grid x:Name="Page1" Visibility="Collapsed">
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="72"/>
+                                <RowDefinition Height="62"/>
                                 <RowDefinition Height="*"/>
-                                <RowDefinition Height="64"/>
+                                <RowDefinition Height="58"/>
                             </Grid.RowDefinitions>
                             <Grid VerticalAlignment="Center">
                                 <StackPanel>
-                                    <TextBlock Text="Графика и производительность" FontSize="24" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="TxtSettingsTitle" Text="Графика и производительность" FontSize="22" FontWeight="Bold" Foreground="#FFFFFF"/>
                                     <TextBlock x:Name="EditNote" Style="{StaticResource caption}" Margin="0,3,0,0"/>
                                 </StackPanel>
-                                <Border Background="{DynamicResource BgCard}" BorderBrush="{DynamicResource BorderSubtle}" BorderThickness="1" CornerRadius="10" Padding="13,7" Margin="0,0,136,0" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                    <StackPanel>
-                                        <CheckBox x:Name="GpuProfile" Foreground="#4CE4CF" Content="Профилирование GPU" ToolTip="Дополнительные замеры могут снизить FPS."/>
-                                        <CheckBox x:Name="ResetKeep" Visibility="Collapsed" Foreground="#C8D0E6" Margin="0,5,0,0" ToolTip="Эксперимент для ручного FSR 2x. После сброса истории показать только настоящий кадр." Content="FSR 2x · без повтора при сбросе"/>
-                                    </StackPanel>
-                                </Border>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,126,0">
+                                    <Button x:Name="LangRu" Style="{StaticResource themePill}" Content="RU" Padding="9,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="LangEn" Style="{StaticResource themePill}" Content="EN" Padding="9,5"/>
+                                    <Border Width="1" Height="18" Background="#26304A" Margin="10,0"/>
+                                    <Button x:Name="Theme0" Style="{StaticResource themePill}" Content="Vice" Padding="9,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="Theme1" Style="{StaticResource themePill}" Content="Obsidian" Padding="9,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="Theme2" Style="{StaticResource themePill}" Content="Leonida" Padding="9,5" Margin="0,0,4,0"/>
+                                    <Button x:Name="Theme3" Style="{StaticResource themePill}" Content="Ocean" Padding="9,5"/>
+                                </StackPanel>
                             </Grid>
 
-                            <Border Grid.Row="1" Style="{StaticResource panel}" Padding="16,14">
-                                <UniformGrid x:Name="Fields" Columns="3" Rows="5"/>
+                            <Border Grid.Row="1" Style="{StaticResource panel}" Padding="16,12">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <UniformGrid x:Name="Fields" Columns="3" Rows="5"/>
+                                    <Border Grid.Row="1" BorderBrush="#1D2538" BorderThickness="0,1,0,0" Margin="8,10,8,0" Padding="0,12,0,2">
+                                        <Grid>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock x:Name="TxtAdvisor" Text="Советник" FontSize="12.5" FontWeight="SemiBold" Foreground="#CFD5EA" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                <ComboBox x:Name="Advisor" Width="230" Height="34" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <CheckBox x:Name="GpuProfile" Foreground="#4CE4CF" Content="Профилирование GPU" ToolTip="Дополнительные замеры могут снизить FPS."/>
+                                                <CheckBox x:Name="ResetKeep" Visibility="Collapsed" Foreground="#C8D0E6" Margin="18,0,0,0" ToolTip="Эксперимент для ручного FSR 2x. После сброса истории показать только настоящий кадр." Content="FSR 2x · без повтора при сбросе"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
                             </Border>
 
                             <Grid Grid.Row="2" VerticalAlignment="Bottom">
@@ -609,12 +613,12 @@
                             </Grid.RowDefinitions>
                             <Grid VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <TextBlock Text="Журнал заездов" FontSize="24" FontWeight="Bold" Foreground="#FFFFFF"/>
+                                    <TextBlock x:Name="TxtTelemetryTitle" Text="Журнал заездов" FontSize="24" FontWeight="Bold" Foreground="#FFFFFF"/>
                                     <Border Background="#13222A" BorderBrush="#214650" BorderThickness="1" CornerRadius="6" Padding="8,3" Margin="12,0,0,0" VerticalAlignment="Center">
                                         <TextBlock Text="TELEMETRY" FontSize="10" FontWeight="Bold" Foreground="#4CE4CF"/>
                                     </Border>
                                 </StackPanel>
-                                <Button x:Name="OpenRuns" Content="Открыть папку" Margin="0,0,136,0" VerticalAlignment="Center" HorizontalAlignment="Right" Padding="14,8"/>
+                                <Button x:Name="OpenRuns" Content="Открыть папку" Margin="0,0,126,0" VerticalAlignment="Center" HorizontalAlignment="Right" Padding="14,8"/>
                             </Grid>
 
                             <Grid Grid.Row="1">
@@ -661,31 +665,31 @@
                                             <UniformGrid Columns="4" Margin="0,0,0,12">
                                                 <Border Style="{StaticResource kpiCard}" BorderBrush="#1E4D48" BorderThickness="1,2,1,1">
                                                     <StackPanel>
-                                                        <TextBlock Text="Нативный FPS" Style="{StaticResource caption}"/>
+                                                        <TextBlock x:Name="TxtNativeFps" Text="Нативный FPS" Style="{StaticResource caption}"/>
                                                         <TextBlock x:Name="Native" FontSize="23" Foreground="#4CE4CF" FontWeight="Bold" Margin="0,2,0,0"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <Border Style="{StaticResource kpiCard}" BorderBrush="#2A3E63" BorderThickness="1,2,1,1">
                                                     <StackPanel>
-                                                        <TextBlock Text="Вывод FPS" Style="{StaticResource caption}"/>
+                                                        <TextBlock x:Name="TxtShownFps" Text="Вывод FPS" Style="{StaticResource caption}"/>
                                                         <TextBlock x:Name="Shown" FontSize="23" Foreground="#FFFFFF" FontWeight="Bold" Margin="0,2,0,0"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <Border Style="{StaticResource kpiCard}" BorderBrush="#63402A" BorderThickness="1,2,1,1" ToolTip="Среднее значение P99 по активным окнам">
                                                     <StackPanel>
-                                                        <TextBlock Text="P99 окон, мс" Style="{StaticResource caption}"/>
+                                                        <TextBlock x:Name="TxtP99" Text="P99 окон, мс" Style="{StaticResource caption}"/>
                                                         <TextBlock x:Name="P99" FontSize="23" Foreground="#FFB17A" FontWeight="Bold" Margin="0,2,0,0"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <Border Style="{StaticResource kpiCard}" Margin="0" BorderBrush="#632A48" BorderThickness="1,2,1,1">
                                                     <StackPanel>
-                                                        <TextBlock Text="Пик VRAM, МиБ" Style="{StaticResource caption}"/>
+                                                        <TextBlock x:Name="TxtPeakVram" Text="Пик VRAM, МиБ" Style="{StaticResource caption}"/>
                                                         <TextBlock x:Name="Peak" FontSize="23" Foreground="#FF7BA8" FontWeight="Bold" Margin="0,2,0,0"/>
                                                     </StackPanel>
                                                 </Border>
                                             </UniformGrid>
                                             <Grid>
-                                                <TextBlock Text="Нативный FPS   /   активные окна" FontSize="12" Foreground="#9EA7C2"/>
+                                                <TextBlock x:Name="TxtChartTitle" Text="Нативный FPS   /   активные окна" FontSize="12" Foreground="#9EA7C2"/>
                                                 <TextBlock x:Name="Range" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" Foreground="#4CE4CF"/>
                                             </Grid>
                                             <Grid Margin="0,7,0,10" Height="88" ClipToBounds="True">
@@ -709,16 +713,6 @@
                             </StackPanel>
                         </Grid>
                     </Grid>
-
-                    <!-- SLIM STATUS FOOTER -->
-                    <Border Grid.Row="1" BorderBrush="#171E30" BorderThickness="0,1,0,0" Padding="24,0">
-                        <Grid>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="7" Height="7" Fill="#38E4C6" VerticalAlignment="Center"/>
-                                <TextBlock x:Name="Status" Margin="9,0,0,0" VerticalAlignment="Center" Foreground="#9EA8C4" FontSize="11.5" MaxWidth="820" TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
                 </Grid>
             </Grid>
         </Grid>
