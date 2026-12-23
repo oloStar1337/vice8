@@ -3,6 +3,12 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.1] - 2026-12-24
+
+- **First-Run Welcome Gate**: When the game folder is not yet configured, the launcher opens directly into a clean full-window **Welcome to VICE8** screen (`RU`/`EN`) instead of showing the full launcher behind it. After picking `game_scarlett_master.exe`, if any runtime DLLs are missing, the launcher automatically opens the **Diagnostics** tab to download them.
+- **Mandatory First-Run Shader Pre-Warm**: Clicking **PLAY** on a fresh installation automatically runs the offline shader pre-warm before launching the game.
+- **UI Polish**: Centered `VI` badge & `FSR 2x` pill and added a dark backdrop under `33 ms` on the F9 telemetry card; fixed wrapping header buttons in Diagnostics/Telemetry and removed duplicate game folder button on Home.
+
 ## [1.5.0] - 2026-12-24
 
 - **Friendly 3-Step Installation & Onboarding**: Added root `START VICE8.cmd` (auto-creates a Desktop shortcut `VICE8 Launcher.lnk` and opens the launcher immediately), updated `setup.cmd` to auto-open the launcher after setup, and added a built-in First-Run 3-Step Onboarding card inside the launcher Home screen whenever the game folder is not yet selected.

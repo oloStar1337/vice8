@@ -12,8 +12,8 @@ $env:AR_x86_64_pc_windows_msvc='llvm-lib.exe'
 $env:CFLAGS_x86_64_pc_windows_msvc='/clang:-march=x86-64'
 $env:CXXFLAGS_x86_64_pc_windows_msvc='/EHsc /clang:-march=x86-64 -Wno-unused-command-line-argument'
 $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER='lld-link.exe'
-$env:VICE8_RELEASE_VERSION='1.5.0'
-$env:VICE8_BUILD_ID='v1.5.0-x64-rdna2'
+$env:VICE8_RELEASE_VERSION='1.5.1'
+$env:VICE8_BUILD_ID='v1.5.1-x64-rdna2'
 $target=Join-Path $root 'target'
 $out=Join-Path $target 'release-package'
 if (Test-Path -LiteralPath $out) {throw 'Move the previous target/release-package out of the source tree first.'}
@@ -28,6 +28,9 @@ Copy-Item -LiteralPath distribution -Destination $out -Recurse
 New-Item -ItemType Directory -Path "$out\vice8\bin" | Out-Null
 Copy-Item -LiteralPath $runner -Destination "$out\vice8\bin"
 Copy-Item -LiteralPath "$env:CARGO_TARGET_DIR\release\vice8-launcher.exe" -Destination "$out\vice8"
+$wv2 = Get-ChildItem -Recurse -Filter 'WebView2Loader.dll' "$env:CARGO_TARGET_DIR\release\build" | Where-Object { $_.Directory.Name -eq 'x64' } | Select-Object -First 1 -ExpandProperty FullName
+if (-not $wv2) { throw 'WebView2Loader.dll (x64) not found in launcher build output' }
+Copy-Item -LiteralPath $wv2 -Destination "$out\vice8\WebView2Loader.dll"
 Copy-Item -LiteralPath README.md,LICENSE,CHANGELOG.md -Destination $out
 $hash=(Get-FileHash -LiteralPath $runner).Hash
 $file=Join-Path $out 'vice8\BUILD.txt'

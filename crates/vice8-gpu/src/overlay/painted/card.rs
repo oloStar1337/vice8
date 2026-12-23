@@ -219,8 +219,8 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
 
     // 1. Header: [VI] badge + VICE8 + version
     fill_round_rect(&mut c, x0, 14.0 * k, x0 + 26.0 * k, 36.0 * k, 6.0 * k, t.accent, 0.98);
-    c.text(x0 + 5.5 * k, 15.5 * k, 13.0 * k, 800, [10, 12, 20], 1.0, Align::Left, "VI");
-    c.text(x0 + 34.0 * k, 15.0 * k, 14.5 * k, 700, t.text, 1.0, Align::Left, "VICE8");
+    c.text(x0 + 7.0 * k, 12.8 * k, 13.0 * k, 800, [10, 12, 20], 1.0, Align::Left, "VI");
+    c.text(x0 + 34.0 * k, 13.8 * k, 14.5 * k, 700, t.text, 1.0, Align::Left, "VICE8");
     c.text(right_edge, 17.5 * k, 11.5 * k, 500, t.label, 0.95, Align::Right, "1.5.0");
 
     // 2. Hero FPS
@@ -234,9 +234,9 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
         c.text(x0 + hero_w + 8.0 * k, 66.0 * k, 11.5 * k, 500, t.label, 0.95, Align::Left, &real_txt);
         let gname = if s.gen_name.is_empty() { "FG" } else { s.gen_name };
         let fg_badge = format!("{gname} {}x", s.generation.0);
-        let bw = 78.0 * k;
+        let bw = 62.0 * k;
         fill_round_rect(&mut c, right_edge - bw, 50.0 * k, right_edge, 74.0 * k, 6.0 * k, t.accent, 0.24);
-        c.text(right_edge - 10.0 * k, 54.0 * k, 12.0 * k, 700, t.accent, 1.0, Align::Right, &fg_badge);
+        c.text(right_edge - bw + 11.0 * k, 53.0 * k, 12.0 * k, 700, t.accent, 1.0, Align::Left, &fg_badge);
     }
 
     // Divider
@@ -247,7 +247,8 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     let ms_txt = format!("{:.1} ms", s.frame_ms);
     c.text(right_edge, 96.0 * k, 12.5 * k, 600, t.text, 1.0, Align::Right, &ms_txt);
     draw_graph(&mut c, s, t, x0, 116.0 * k, inner_w, 66.0 * k, k);
-    c.text(x0 + 5.0 * k, 165.0 * k, 10.0 * k, 500, t.label, 0.85, Align::Left, "33 ms");
+    fill_round_rect(&mut c, x0 + 3.0 * k, 163.5 * k, x0 + 35.0 * k, 178.5 * k, 3.0 * k, t.card_bg, 0.78);
+    c.text(x0 + 6.0 * k, 165.0 * k, 10.0 * k, 500, t.label, 0.92, Align::Left, "33 ms");
 
     // 4. Lows (3 columns)
     let col_w = inner_w / 3.0;

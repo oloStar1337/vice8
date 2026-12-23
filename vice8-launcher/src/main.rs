@@ -368,6 +368,11 @@ fn get_state_json(p: &Paths) -> Value {
         .parent()
         .map(|d| d.to_string_lossy().to_string())
         .unwrap_or_default();
+    let runtime_ok = p.vice8.join("bin/D3D12/D3D12Core.dll").is_file()
+        && p.vice8.join("bin/SDL3.dll").is_file()
+        && p.vice8.join("bin/fsr/amd_fidelityfx_loader_dx12.dll").is_file();
+    let shaders_warmed =
+        read_prepared_shaders(&p.prepare_log).unwrap_or(0) > 0 || p.drawn_pipelines.is_file();
     json!({
         "version": CURRENT_VERSION,
         "repo": REPO_SLUG,
@@ -379,6 +384,8 @@ fn get_state_json(p: &Paths) -> Value {
         "has_backup": has_backup,
         "game_ok": game_ok,
         "game_dir": game_dir,
+        "runtime_ok": runtime_ok,
+        "shaders_warmed": shaders_warmed,
     })
 }
 
@@ -1554,6 +1561,34 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
         }
     }
     ensure_runtime(p)?;
+    let needs_auto_warm = !warm
+        && read_prepared_shaders(&p.prepare_log).unwrap_or(0) == 0
+        && !p.drawn_pipelines.is_file();
+    if needs_auto_warm {
+        let mut wcmd = Command::new("powershell.exe");
+        wcmd.env_remove("PSModulePath")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                &p.launch_ps1.to_string_lossy(),
+                "-LauncherUI",
+                "-Profile",
+                "current",
+                "-SkipVramPrompt",
+                "-WarmMain",
+            ])
+            .env("VICE8_OVERLAY_THEME", theme.trim())
+            .current_dir(&p.dev)
+            .creation_flags(CREATE_NO_WINDOW);
+        let status = wcmd
+            .status()
+            .map_err(|e| format!("shader pre-warm failed to start: {e}"))?;
+        if !status.success() {
+            return Err("Shader pre-warm failed. Run Pre-warm cache manually to inspect.".into());
+        }
+    }
     let mut cmd = Command::new("powershell.exe");
     cmd.env_remove("PSModulePath");
     cmd.args([
@@ -1587,7 +1622,7 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
         .map_err(|e| format!("spawn failed: {e}"))?;
-    Ok(json!({ "started": true, "warm": warm }))
+    Ok(json!({ "started": true, "warm": warm, "auto_warmed": needs_auto_warm }))
 }
 
 fn pick_game_dir(p: &Paths) -> Result<Value, String> {

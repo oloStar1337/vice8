@@ -145,7 +145,7 @@
 
   /* Overlaid window controls */
   .win-controls {
-    position: absolute; top: 28px; right: 34px; z-index: 30;
+    position: absolute; top: 28px; right: 34px; z-index: 36;
     display: flex; gap: 2px; padding: 3px;
     background: rgba(9, 13, 23, 0.62); backdrop-filter: blur(14px);
     border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 9px;
@@ -159,7 +159,7 @@
   .win-btn.close:hover { background: #e53955; color: #fff; }
 
   /* Drag strip across top */
-  .drag-bar { position: absolute; top: 0; left: 0; right: 150px; height: 24px; z-index: 10; }
+  .drag-bar { position: absolute; top: 0; left: 0; right: 150px; height: 24px; z-index: 34; }
 
   /* Pages */
   .page { display: none; flex: 1; flex-direction: column; min-height: 0; animation: fadeIn 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
@@ -258,6 +258,7 @@
   .page-head { display: flex; align-items: center; justify-content: space-between; padding-right: 126px; margin-bottom: 14px; flex-shrink: 0; min-height: 44px; }
   .page-head h2 { font-size: 22px; font-weight: 800; color: #fff; }
   .page-head p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .page-head .btn { white-space: nowrap; flex-shrink: 0; }
   .pill-group { display: flex; align-items: center; gap: 5px; }
   .divider-v { width: 1px; height: 18px; background: var(--border-strong); margin: 0 6px; }
   .pill {
@@ -511,23 +512,46 @@
   }
   .adv-card.ok { border-left-color: #34d399; }
   .adv-card.warn { border-left-color: #fbbf24; }
-  .onboard-card {
-    margin: 0 24px 12px; padding: 14px 16px; border-radius: 14px;
-    background: var(--card); border: 1px solid var(--accent);
-    backdrop-filter: blur(12px);
+  /* First-run welcome gate */
+  .welcome-overlay {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    place-items: center; padding: 36px;
+    background:
+      radial-gradient(640px 420px at 78% 18%, var(--accent-soft), transparent 70%),
+      radial-gradient(520px 380px at 22% 84%, rgba(99, 102, 241, 0.14), transparent 72%),
+      var(--bg);
   }
-  .onboard-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .onboard-head h3 { font-size: 13.5px; font-weight: 700; color: #fff; margin: 0; }
-  .onboard-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .onboard-step {
-    background: var(--soft); border: 1px solid var(--border); border-radius: 10px;
-    padding: 9px 11px; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--muted);
+  .welcome-overlay.open { display: grid; }
+  .welcome-lang { position: absolute; top: 28px; left: 26px; display: flex; gap: 6px; z-index: 36; }
+  .welcome-card {
+    width: 560px; max-width: 92vw; padding: 38px 36px; border-radius: 22px;
+    background: var(--card); border: 1px solid var(--border-strong);
+    backdrop-filter: blur(22px); text-align: center;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
   }
-  .onboard-step strong { color: #fff; font-size: 12px; }
-  .onboard-num {
-    display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
-    background: var(--accent); color: #0a0c14; font-size: 10.5px; font-weight: 800; margin-right: 5px;
+  .welcome-logo {
+    display: inline-flex; align-items: baseline; gap: 10px; margin-bottom: 18px;
   }
+  .welcome-logo .vi {
+    font-size: 38px; font-weight: 900; font-style: italic; line-height: 1;
+    background: var(--accent-grad); -webkit-background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 16px var(--accent-glow));
+  }
+  .welcome-logo .name { font-size: 30px; font-weight: 800; letter-spacing: 0.06em; color: #fff; }
+  .welcome-card h2 { font-size: 24px; font-weight: 800; color: #fff; margin: 0 0 8px; }
+  .welcome-sub { font-size: 13px; color: var(--muted); line-height: 1.55; margin: 0 0 24px; }
+  .welcome-steps {
+    display: flex; flex-direction: column; gap: 9px; text-align: left;
+    margin: 0 0 26px; padding: 14px 16px; border-radius: 14px;
+    background: var(--soft); border: 1px solid var(--border);
+  }
+  .welcome-step { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: #dce3f5; }
+  .welcome-num {
+    display: inline-grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0;
+    border-radius: 50%; background: var(--accent); color: #0a0c14; font-size: 11px; font-weight: 800;
+  }
+  .welcome-cta { height: 46px; padding: 0 32px; font-size: 14.5px; border-radius: 12px; }
+  .welcome-foot { margin-top: 14px; font-size: 11.5px; color: var(--muted); }
   .report-box {
     flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap;
     font-size: 12px; line-height: 1.55; color: #cfd7ec; padding-right: 6px;
@@ -601,7 +625,7 @@
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.5.0</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.5.1</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -627,28 +651,6 @@
             <button class="btn btn-primary btn-play" id="btnPlay">▶ &nbsp; <span data-i18n="play">ИГРАТЬ</span></button>
             <button class="btn btn-glass" id="btnWarm" data-i18n="warm">Прогреть кэш</button>
             <button class="btn btn-glass" id="btnPickGameHero" style="display:none" data-i18n="pick_game">Указать папку игры</button>
-          </div>
-        </div>
-      </div>
-
-      <div class="onboard-card" id="onboardCard" style="display:none">
-        <div class="onboard-head">
-          <h3 data-i18n="onboard_title">Быстрая установка (3 шага)</h3>
-        </div>
-        <div class="onboard-steps">
-          <div class="onboard-step">
-            <div><span class="onboard-num">1</span><strong data-i18n="onboard_s1_t">Папка с игрой</strong></div>
-            <span data-i18n="onboard_s1_d">Выберите папку с game_scarlett_master.exe</span>
-            <button class="btn btn-primary" id="btnPickGameOnboard" style="height:28px;font-size:11.5px;padding:0 10px" data-i18n="pick_game">Указать папку игры</button>
-          </div>
-          <div class="onboard-step">
-            <div><span class="onboard-num">2</span><strong data-i18n="onboard_s2_t">Библиотеки DLL</strong></div>
-            <span data-i18n="onboard_s2_d">D3D12, SDL3 и FSR докачаются сами при запуске</span>
-            <button class="btn" id="btnRepairOnboard" style="height:28px;font-size:11.5px;padding:0 10px" data-i18n="repair">Докачать DLL</button>
-          </div>
-          <div class="onboard-step">
-            <div><span class="onboard-num">3</span><strong data-i18n="onboard_s3_t">Запуск</strong></div>
-            <span data-i18n="onboard_s3_d">Нажмите «Прогреть кэш» (1 раз), затем «ИГРАТЬ»</span>
           </div>
         </div>
       </div>
@@ -920,6 +922,26 @@
   </div>
 </div>
 
+<!-- First-run welcome screen -->
+<div class="welcome-overlay" id="welcomeOverlay">
+  <div class="welcome-lang">
+    <button class="pill" data-lang="ru" onclick="applyLang('ru', true)">RU</button>
+    <button class="pill" data-lang="en" onclick="applyLang('en', true)">EN</button>
+  </div>
+  <div class="welcome-card">
+    <div class="welcome-logo"><span class="vi">VI</span><span class="name">VICE8</span></div>
+    <h2 data-i18n="welcome_title">Добро пожаловать в VICE8</h2>
+    <p class="welcome-sub" data-i18n="welcome_sub">Перед открытием лаунчера укажите папку с установленной игрой — дальше всё настроится само.</p>
+    <div class="welcome-steps">
+      <div class="welcome-step"><span class="welcome-num">1</span><span data-i18n="welcome_s1">Выберите файл game_scarlett_master.exe</span></div>
+      <div class="welcome-step"><span class="welcome-num">2</span><span data-i18n="welcome_s2">При необходимости откроется вкладка докачки нужных DLL</span></div>
+      <div class="welcome-step"><span class="welcome-num">3</span><span data-i18n="welcome_s3">Первый запуск «ИГРАТЬ» обязательно прогреет кэш шейдеров</span></div>
+    </div>
+    <button class="btn btn-primary welcome-cta" id="btnWelcomePick" data-i18n="pick_game">Указать папку игры</button>
+    <div class="welcome-foot" data-i18n="welcome_foot">Файлы игры не изменяются и не передаются.</div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -955,6 +977,12 @@ const I18N = {
     recheck: "Обновить проверку", tele_title: "Журнал заездов", open_folder: "Открыть папку",
     k_native: "Нативный FPS", k_shown: "Вывод FPS", k_p99: "P99 окон, мс", k_vram: "Пик VRAM, МиБ", k_prep: "CPU prep, мс", k_hitch: "Фризы / >25ms",
     onboard_title: "Быстрая установка (3 шага)",
+    welcome_title: "Добро пожаловать в VICE8",
+    welcome_sub: "Перед открытием лаунчера укажите папку с установленной игрой — дальше всё настроится само.",
+    welcome_s1: "Выберите файл game_scarlett_master.exe",
+    welcome_s2: "При необходимости откроется вкладка докачки нужных DLL",
+    welcome_s3: "Первый запуск «ИГРАТЬ» обязательно прогреет кэш шейдеров",
+    welcome_foot: "Файлы игры не изменяются и не передаются.",
     onboard_s1_t: "Папка с игрой", onboard_s1_d: "Выберите папку с game_scarlett_master.exe",
     onboard_s2_t: "Библиотеки DLL", onboard_s2_d: "D3D12, SDL3 и FSR докачаются сами при запуске",
     onboard_s3_t: "Запуск", onboard_s3_d: "Нажмите «Прогреть кэш» (1 раз), затем «ИГРАТЬ»",
@@ -996,6 +1024,12 @@ const I18N = {
     recheck: "Re-check", tele_title: "Run History", open_folder: "Open folder",
     k_native: "Native FPS", k_shown: "Presented FPS", k_p99: "Window P99, ms", k_vram: "Peak VRAM, MiB", k_prep: "CPU prep, ms", k_hitch: "Hitches / >25ms",
     onboard_title: "Quick Setup (3 steps)",
+    welcome_title: "Welcome to VICE8",
+    welcome_sub: "Select your game folder before opening the launcher — everything else will be checked automatically.",
+    welcome_s1: "Pick your game_scarlett_master.exe file",
+    welcome_s2: "If any DLLs are missing, Diagnostics opens automatically",
+    welcome_s3: "First PLAY click automatically runs mandatory shader pre-warm",
+    welcome_foot: "Your game files are never modified or uploaded.",
     onboard_s1_t: "Game folder", onboard_s1_d: "Select the folder containing game_scarlett_master.exe",
     onboard_s2_t: "Runtime DLLs", onboard_s2_d: "D3D12, SDL3 and FSR download automatically on launch",
     onboard_s3_t: "Play", onboard_s3_d: "Click Pre-warm cache once, then hit PLAY",
@@ -1721,14 +1755,20 @@ async function prepare(cmd, data={}) {
   buttons.forEach(b=>b.disabled=true);
   const el=document.getElementById("toast");
   clearTimeout(window.__tt);
-  el.textContent=state.lang==="ru"?"Проверяю DLL и загружаю недостающие…":"Checking DLLs and downloading missing files…";
+  el.textContent = (cmd === "launch_game" && !state.shaders_warmed)
+    ? (state.lang==="ru"?"Первый запуск: обязательный прогрев шейдеров перед игрой…":"First run: mandatory shader pre-warm before launch…")
+    : (state.lang==="ru"?"Проверяю DLL и загружаю недостающие…":"Checking DLLs and downloading missing files…");
   el.classList.add("show");
   try {
-    await call(cmd,data);
+    const res = await call(cmd,data);
     if(cmd==="repair_runtime"){
+      state.runtime_ok = true;
       await loadDiag();
       toast(state.lang==="ru"?"Библиотеки проверены":"Runtime files verified");
-    } else toast(cmd==="warm_shaders"?I18N[state.lang].warming:I18N[state.lang].launching);
+    } else {
+      if (cmd==="warm_shaders" || (res && res.auto_warmed)) state.shaders_warmed = true;
+      toast(cmd==="warm_shaders"?I18N[state.lang].warming:I18N[state.lang].launching);
+    }
   } catch(e) {
     toast(String(e).slice(0,320));
     clearTimeout(window.__tt);
@@ -1739,11 +1779,19 @@ async function prepare(cmd, data={}) {
     setTimeout(refreshVram,1200);
   }
 }
+function openPage(pg) {
+  document.querySelectorAll(".nav-item[data-page]").forEach(b => b.classList.toggle("active", b.dataset.page === pg));
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === `page-${pg}`));
+  if (pg === "diag") loadDiag();
+  if (pg === "mods") loadMods();
+  if (pg === "saves") loadSaves();
+  if (pg === "telemetry") loadRuns();
+}
 function updateGameDirUi(gameOk, gameDir) {
   const heroBtn = document.getElementById("btnPickGameHero");
-  if (heroBtn) heroBtn.style.display = gameOk ? "none" : "inline-flex";
-  const onboard = document.getElementById("onboardCard");
-  if (onboard) onboard.style.display = gameOk ? "none" : "block";
+  if (heroBtn) heroBtn.style.display = "none";
+  const welcome = document.getElementById("welcomeOverlay");
+  if (welcome) welcome.classList.toggle("open", !gameOk);
   const lbl = document.getElementById("prefsGameDir");
   if (lbl) lbl.textContent = gameDir || "—";
 }
@@ -1753,15 +1801,20 @@ async function pickGameDir() {
     if (res && res.ok) {
       state.settings = (res.state && res.state.settings) || state.settings;
       state.game_ok = !!(res.state && res.state.game_ok);
+      if (res.state && typeof res.state.runtime_ok === "boolean") state.runtime_ok = res.state.runtime_ok;
+      if (res.state && typeof res.state.shaders_warmed === "boolean") state.shaders_warmed = res.state.shaders_warmed;
       updateGameDirUi(state.game_ok, res.game_dir);
-      if (document.getElementById("page-diag").classList.contains("active")) loadDiag();
+      if (state.game_ok && !state.runtime_ok) {
+        openPage("diag");
+      } else if (document.getElementById("page-diag").classList.contains("active")) {
+        loadDiag();
+      }
       toast(`${I18N[state.lang].game_dir_saved} ${res.game_dir}`);
     }
   } catch (e) { toast(String(e)); }
 }
+document.getElementById("btnWelcomePick")?.addEventListener("click", pickGameDir);
 document.getElementById("btnPickGameHero").onclick = pickGameDir;
-document.getElementById("btnPickGameOnboard")?.addEventListener("click", pickGameDir);
-document.getElementById("btnRepairOnboard")?.addEventListener("click", () => prepare("repair_runtime"));
 document.getElementById("btnPickGameDiag").onclick = pickGameDir;
 document.getElementById("btnPickGamePrefs").onclick = pickGameDir;
 
@@ -1826,11 +1879,16 @@ document.getElementById("updOpen").onclick = () => {
     const st = await call("get_state");
     state.settings = st.settings || {};
     state.game_ok = !!st.game_ok;
+    state.runtime_ok = !!st.runtime_ok;
+    state.shaders_warmed = !!st.shaders_warmed;
     updateGameDirUi(state.game_ok, st.game_dir);
     document.getElementById("verText").textContent = `v${st.version}`;
     document.getElementById("btnRestore").disabled = !st.has_backup;
     applyTheme(st.theme || "vice");
     applyLang(st.lang || "ru");
+    if (state.game_ok && !state.runtime_ok) {
+      openPage("diag");
+    }
     refreshVram();
     setInterval(refreshVram, 4000);
   } catch (e) { toast(String(e)); }
