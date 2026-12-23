@@ -1478,9 +1478,20 @@ impl Canvas {
         self.line((x + w / 2.0, y), (x - w / 2.0, y + h / 2.0), t, rgb);
     }
 
-    /// The picture as RGBA: GDI's letters (alpha left at 0) made solid.
+    /// The picture as RGBA: keep empty `[0, 0, 0, 0]` pixels outside the floating window transparent,
+    /// while making GDI-rendered text pixels (non-zero RGB with alpha left at 0) opaque.
     fn finish(mut self) -> Vec<[u8; 4]> {
-        self.px().chunks_exact(4).map(|p| [p[2], p[1], p[0], if p[3] == 0 { 255 } else { p[3] }]).collect()
+        self.px()
+            .chunks_exact(4)
+            .map(|p| {
+                let a = if p[3] == 0 {
+                    if (p[0] | p[1] | p[2]) == 0 { 0 } else { 255 }
+                } else {
+                    p[3]
+                };
+                [p[2], p[1], p[0], a]
+            })
+            .collect()
     }
 }
 
@@ -1923,9 +1934,9 @@ fn paint(v: &View, w: u32, h: u32) -> Option<(u32, u32, Vec<[u8; 4]>)> {
     let foot_left = if let Some(note) = &v.foot_note {
         note.clone()
     } else if counter.0 > 0 {
-        format!("VICE8 1.4.0  ·  {} / {}", counter.0, counter.1)
+        format!("VICE8 1.5.0  ·  {} / {}", counter.0, counter.1)
     } else {
-        "VICE8 1.4.0".into()
+        "VICE8 1.5.0".into()
     };
     let f = (BODY_FACE, geo.px(19.0), 400);
     let room = (right - geo.x(wx0 + 28.0) - geo.s(16.0)).max(geo.s(120.0));

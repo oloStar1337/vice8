@@ -586,9 +586,11 @@ fn pc_check_json(p: &Paths) -> Value {
 $os = Get-CimInstance Win32_OperatingSystem
 $pf = @(Get-CimInstance Win32_PageFileUsage)
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+$dimms = @(Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue).Count
 $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
 @{
   ram_gb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+  ram_sticks = [int]$dimms
   cpu = [string]$cpu.Name
   cores = [int]$cpu.NumberOfCores
   threads = [Environment]::ProcessorCount
@@ -603,6 +605,7 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
         .unwrap_or_else(|| json!({}));
 
     let ram_gb = sys["ram_gb"].as_f64().unwrap_or(0.0);
+    let ram_sticks = sys["ram_sticks"].as_u64().unwrap_or(0);
     let pf_mb = sys["pf_mb"].as_u64().unwrap_or(0);
     let pf_used = sys["pf_used_mb"].as_u64().unwrap_or(0);
     let d_free = sys["d_free_gb"].as_f64().unwrap_or(0.0);
@@ -644,8 +647,14 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
     let cores=sys["cores"].as_u64().unwrap_or(0);
     let threads=sys["threads"].as_u64().unwrap_or(0);
     let sys_ok=sys["ram_gb"].is_number();
-    let fg=game.get("frame_generation").map(String::as_str).unwrap_or("?");
-    let ready=game.contains_key("frame_generation") && opt.contains_key("keep_srv_layout") && opt.contains_key("alias_tiled");
+    let fg=game.get("frame_generation").map(String::as_str).unwrap_or("off");
+    let ch_note = match ram_sticks {
+        1 => " · Single-Channel (!)",
+        n if n >= 2 => " · Dual-Channel",
+        _ => "",
+    };
+    let ram_ok = sys_ok && ram_gb >= 15.5 && pf_mb > 0 && ram_sticks != 1;
+    let ready = game_ok;
     json!([
         {
             "id":"cpu","ok":threads>0,"val":format!("{cpu} · {cores}C / {threads}T")
@@ -658,8 +667,8 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
         },
         {
             "id": "ram",
-            "ok": sys_ok && ram_gb >= 15.5 && pf_mb > 0,
-            "val": if sys_ok {format!("{ram_gb:.1} GiB RAM · Pagefile {pf_used}/{pf_mb} MiB used")} else {"Windows counters unavailable".to_string()}
+            "ok": ram_ok,
+            "val": if sys_ok {format!("{ram_gb:.1} GiB RAM{ch_note} · Pagefile {pf_used}/{pf_mb} MiB used")} else {"Windows counters unavailable".to_string()}
         },
         {
             "id": "cache",

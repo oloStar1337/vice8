@@ -6,9 +6,11 @@ High-performance Windows D3D12 compatibility layer and **native Rust WebView2 la
 
 > **Disclaimer:** This repository contains **NO game files**, **NO copyrighted assets**, **NO saves**, and **NO proprietary third-party DLLs**. Users must supply their own legally obtained files.
 
-## Install v1.4.0 · Windows x64 / Radeon RDNA 2
+## Install v1.5.0 · Windows x64 / Radeon RDNA 2
 
-1. Download the [complete VICE8 runner and launcher](https://github.com/oloStar1337/vice8/releases/download/v1.4.0/VICE8-v1.4.0-win64-rdna2.zip). Extract into a **new writable folder** outside the source tree. Keep the dev and vice8 folders together. Back up saves before migrating.
+1. Download the [complete VICE8 runner and launcher](https://github.com/oloStar1337/vice8/releases/download/v1.5.0/VICE8-v1.5.0-win64-rdna2.zip). Extract into a **new writable folder** outside the source tree. Keep the `dev` and `vice8` folders together. Back up saves before migrating.
+2. Double-click **`START VICE8.cmd`** (creates a `VICE8 Launcher` Desktop shortcut and opens the launcher).
+3. On the Home screen's **Quick Setup (3 steps)** card, select your game folder (`game_scarlett_master.exe`), click **Pre-warm cache** once (missing DLLs auto-download), and hit **PLAY**.
 2. Open **vice8/vice8-launcher.exe** and press Play. Select your game executable when prompted. Play and shader warm-up check six SHA-256 hashes and fetch missing D3D12, SDL3 and AMD FSR libraries from upstream. A mismatched file is preserved and blocks launch. Use **PC Check** to inspect or install missing libraries. For manual setup run **setup.cmd**.
 3. Press **F9** for detailed telemetry, again for a compact strip and again to hide it. Base FPS excludes generated frames. FG~ marks an estimate. The compact strip shows 1% and 0.1% lows and the longest frame in the last minute once 100 frames have accumulated.
 
@@ -60,7 +62,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-x64.ps1
 
 The build script sets portable CPU flags for both toolchains. It stages the runner, launcher and scripts under target/release-package. Copy that folder outside the source tree before running setup.
 
-## Verification for v1.4.0
+## Verification for v1.5.0
 
 The runner CLI, D3D12 SDK exports, launcher self-check and setup downloads were checked on a Ryzen 7 7700 / RX 6600 XT. A placeholder path was used for the launch script check. No gameplay or cross-CPU benchmark was performed. Selected library tests and launcher tests passed. The full workspace test build remains blocked by stale vice8-game tests and the standalone vice8-opus SIMD build. The shader cache uses source-based keys because the translation manifest is stale. Existing users may see a shader rebuild.
 

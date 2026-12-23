@@ -15820,6 +15820,7 @@ impl Host {
                 crate::xefg::before_present();
                 #[cfg(windows)]
                 crate::antilag::before_present(&p.swap_chain);
+                crate::frame::present_gate_wait();
                 presented(p.swap_chain.Present(0, present_flags()));
                 crate::xefg::after_present();
                 crate::hitch::since(crate::hitch::What::Present, called);

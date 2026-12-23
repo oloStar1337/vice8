@@ -3,6 +3,14 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.0] - 2026-12-24
+
+- **Friendly 3-Step Installation & Onboarding**: Added root `START VICE8.cmd` (auto-creates a Desktop shortcut `VICE8 Launcher.lnk` and opens the launcher immediately), updated `setup.cmd` to auto-open the launcher after setup, and added a built-in First-Run 3-Step Onboarding card inside the launcher Home screen whenever the game folder is not yet selected.
+- **Two-Stage Flat Frame Pacing (`VICE8_PRESENT_GATE`, default ON)**: Splits blocking flip deadlines between the title wait and the direct `swap_chain.Present` call with adaptive submit/copy reserve (`1..=5 ms` + `300 µs` margin) and exact integer-FPS period rounding (`precise_period`). Automatically yields when frame generation owns pacing (`VICE8_PRESENT_GATE=0` disables). Inspired by VODKA `v0.9.2`.
+- **Launcher Telemetry & Monitoring Overhaul**: Upgraded to 6 KPI cards (`Native FPS`, `Shown FPS`, `P99`, `Peak VRAM`, `CPU prep`, `Hitches / >25ms`), theme-synced interactive SVG chart with `30`/`60 FPS` reference lines and hover crosshair/tooltip, **A/B Run Comparison** overlay with live `±Δ` deltas, and styled Advisor verdict cards.
+- **Diagnostics Bug Fixes & Dual-Channel RAM Check**: Fixed false `rdna2` warnings when optional keys (`keep_srv_layout`, `alias_tiled`) use safe defaults, and added `Win32_PhysicalMemory` DIMM detection warning on single-channel RAM.
+- **F9/F10 Overlay Polish**: Added `16.7 ms` (60 FPS) target line on the F9 graph, compact `OK` / `HIGH` / `LIMIT` VRAM status badge, transparent border fix outside the floating F10 window (`Canvas::finish()`), and `1.5.0` version stamps. Zero shader-cache invalidation.
+
 ## [1.4.0] - 2026-12-20
 
 - **VICE8 F9 Telemetry Card (`Medium`)**: Both F9 modes (`Off → Small capsule → Medium card → Off`) now use the painted VICE8 renderer in all 4 launcher themes (`vice`, `obsidian`, `leonida`, `ocean`). The detailed card features the `VI` badge, large hero FPS + real FPS / FG badge, live 64-frame frame-time graph with 33 ms line, `1%`/`0.1%`/`MAX` lows, dynamic bottleneck verdict, `GPU`/`RAM`/`VRAM` progress bars, and pipeline counts.

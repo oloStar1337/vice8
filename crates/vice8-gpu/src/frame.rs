@@ -60,6 +60,98 @@ fn sleep_then_spin(wait: Duration) {
     }
 }
 
+/// `VICE8_PRESENT_GATE=0` disables two-stage flat frame pacing (default: ON).
+/// Splits each blocking flip deadline between the title's wait and the direct
+/// `swap_chain.Present` call so small submit/copy jitter never drifts the cadence.
+fn present_gate_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = !matches!(
+            std::env::var("VICE8_PRESENT_GATE").ok().as_deref().map(str::trim),
+            Some("0" | "off" | "OFF" | "false" | "FALSE")
+        );
+        if on {
+            tracing::info!("frame pacing: two-stage Present gate enabled (VICE8_PRESENT_GATE=0 to disable)");
+        }
+        on
+    })
+}
+
+/// Exact integer-FPS period in nanoseconds so 30/40/60/120 caps avoid rounding drift.
+fn precise_period(period: Duration) -> Duration {
+    let us = period.as_micros();
+    if us == 0 {
+        return period;
+    }
+    let fps = (1_000_000 + us / 2) / us;
+    if fps > 0 && Duration::from_micros(((1_000_000 + fps / 2) / fps) as u64) == period {
+        Duration::from_nanos(((1_000_000_000 + fps / 2) / fps) as u64)
+    } else {
+        period
+    }
+}
+
+struct GateState {
+    deadline: Instant,
+    wake_at: Instant,
+    peak_work: Duration,
+    last: Instant,
+}
+
+static PRESENT_GATE: Mutex<Option<GateState>> = Mutex::new(None);
+const GATE_MIN_RESERVE: Duration = Duration::from_millis(1);
+const GATE_MAX_RESERVE: Duration = Duration::from_millis(5);
+const GATE_MARGIN: Duration = Duration::from_micros(300);
+const GATE_GAP: Duration = Duration::from_millis(250);
+
+/// Finishes any remaining time until the scheduled direct `Present` deadline
+/// (skipped automatically when frame generation owns its own pacing).
+pub(crate) fn present_gate_wait() {
+    if !present_gate_enabled() {
+        return;
+    }
+    // Frame generation owns its own present pacing.
+    if crate::dlssfg::running().is_some() || crate::xefg::status().is_some() {
+        if let Ok(mut g) = PRESENT_GATE.lock() {
+            *g = None;
+        }
+        return;
+    }
+    let now = Instant::now();
+    let (deadline, wake_at, last_peak) = {
+        let Ok(mut guard) = PRESENT_GATE.lock() else {
+            return;
+        };
+        let Some(state) = guard.take() else {
+            return;
+        };
+        let work = now.saturating_duration_since(state.wake_at);
+        let peak = if now.saturating_duration_since(state.last) > GATE_GAP {
+            Duration::from_millis(2)
+        } else {
+            work.max(state.peak_work.saturating_sub(state.peak_work / 500))
+                .min(GATE_MAX_RESERVE)
+        };
+        (state.deadline, state.wake_at, peak)
+    };
+    let _ = wake_at;
+    let remaining = deadline.saturating_duration_since(now);
+    // Cap sleep at 6 ms so a stale deadline can never stall a frame.
+    if !remaining.is_zero() && remaining <= Duration::from_millis(6) {
+        sleep_then_spin(remaining);
+    }
+    if let Ok(mut guard) = PRESENT_GATE.lock() {
+        if guard.is_none() {
+            *guard = Some(GateState {
+                deadline: Instant::now(),
+                wake_at: Instant::now(),
+                peak_work: last_peak,
+                last: Instant::now(),
+            });
+        }
+    }
+}
+
 struct Clock {
     start: Instant,
     interval: Duration,
@@ -199,7 +291,7 @@ fn next_tick(kind: u32) -> (u64, Duration) {
         first: 0,
     });
     let elapsed = c.start.elapsed().as_nanos();
-    let interval = c.interval.as_nanos().max(1);
+    let interval = precise_period(c.interval).as_nanos().max(1);
     let tick =
         (c.first + (elapsed / interval + 1) as u64).max(last(kind).load(Ordering::Relaxed) + 1);
     let at = u128::from(tick - c.first) * interval;
@@ -253,14 +345,51 @@ pub(crate) extern "system" fn wait(
         wait = Duration::ZERO;
     }
     let wait_us = wait.min(limit).as_micros() as u64;
+    // Two-stage flat frame pacing: wake early by adaptive submit/copy reserve so
+    // `present_gate_wait()` lands direct `Present()` right on the flip deadline.
+    let gate_active = origin
+        && present_gate_enabled()
+        && crate::dlssfg::running().is_none()
+        && crate::xefg::status().is_none()
+        && wait <= limit
+        && !wait.is_zero();
+    let (sleep_for, gate_deadline) = if gate_active {
+        let now = Instant::now();
+        let deadline = now + wait;
+        let peak = PRESENT_GATE
+            .lock()
+            .ok()
+            .and_then(|g| g.as_ref().map(|s| s.peak_work))
+            .unwrap_or(Duration::from_millis(2));
+        let reserve = (peak + GATE_MARGIN)
+            .clamp(GATE_MIN_RESERVE, GATE_MAX_RESERVE.min(clock_interval() * 55 / 100));
+        if wait > reserve {
+            (wait - reserve, Some((deadline, peak)))
+        } else {
+            (wait, None)
+        }
+    } else {
+        (wait, None)
+    };
     crate::framewaits::slept(wait_us);
     crate::host::note_hitch_us(crate::host::HITCH_FRAME_WAIT, wait_us);
     let hr = if wait > limit {
         sleep_then_spin(limit);
         TIMEOUT
     } else {
-        sleep_then_spin(wait);
+        sleep_then_spin(sleep_for);
         last(kind).fetch_max(tick, Ordering::Relaxed);
+        if let Some((deadline, peak)) = gate_deadline {
+            if let Ok(mut g) = PRESENT_GATE.lock() {
+                let now = Instant::now();
+                *g = Some(GateState {
+                    deadline,
+                    wake_at: now,
+                    peak_work: peak,
+                    last: now,
+                });
+            }
+        }
         if even {
             // The begin kept on the even schedule when on time (the sleep's few hundred
             // microseconds over do not add up), moved to now when late.

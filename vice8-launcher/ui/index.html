@@ -477,21 +477,56 @@
   }
   .run-item:hover { background: rgba(255, 255, 255, 0.05); }
   .run-item.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; font-weight: 600; }
-  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+  .kpi-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
   .kpi {
     background: var(--soft); border: 1px solid var(--border); border-top-width: 2px;
-    border-radius: 11px; padding: 10px 12px;
+    border-radius: 11px; padding: 9px 10px; min-width: 0;
   }
-  .kpi.c1 { border-top-color: #38e4c6; } .kpi.c2 { border-top-color: #60a5fa; }
-  .kpi.c3 { border-top-color: #ffb17a; } .kpi.c4 { border-top-color: #ff6b9d; }
-  .kpi span { display: block; font-size: 11px; color: var(--muted); }
-  .kpi strong { display: block; font-size: 22px; font-weight: 800; margin-top: 2px; }
-  .kpi.c1 strong { color: #4ce4cf; } .kpi.c2 strong { color: #fff; }
-  .kpi.c3 strong { color: #ffb17a; } .kpi.c4 strong { color: #ff7ba8; }
-  .chart-head { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; }
+  .kpi.c1 { border-top-color: var(--accent); } .kpi.c2 { border-top-color: #60a5fa; }
+  .kpi.c3 { border-top-color: #fbbf24; } .kpi.c4 { border-top-color: #f472b6; }
+  .kpi.c5 { border-top-color: #34d399; } .kpi.c6 { border-top-color: #a78bfa; }
+  .kpi span { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi strong { display: block; font-size: 19px; font-weight: 800; margin-top: 2px; line-height: 1.15; }
+  .kpi small { display: block; font-size: 10px; font-weight: 600; margin-top: 2px; min-height: 13px; color: var(--muted); }
+  .kpi small.up { color: #34d399; } .kpi small.down { color: #f87171; }
+  .kpi.c1 strong { color: var(--accent); } .kpi.c2 strong { color: #fff; }
+  .kpi.c3 strong { color: #fbbf24; } .kpi.c4 strong { color: #f472b6; }
+  .kpi.c5 strong { color: #34d399; } .kpi.c6 strong { color: #c4b5fd; }
+  .chart-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--muted); margin-bottom: 6px; gap: 10px; }
   .chart-box {
-    height: 92px; border-radius: 9px; background: rgba(7, 10, 18, 0.72);
+    position: relative; height: 122px; border-radius: 10px; background: rgba(7, 10, 18, 0.78);
     border: 1px solid var(--border); overflow: hidden; margin-bottom: 10px;
+  }
+  .chart-tip {
+    position: absolute; top: 8px; right: 10px; pointer-events: none; opacity: 0;
+    background: rgba(12, 16, 28, 0.92); border: 1px solid var(--border-strong);
+    border-radius: 7px; padding: 4px 8px; font-size: 11px; color: #fff;
+    font-family: Consolas, monospace; transition: opacity 0.1s ease;
+  }
+  .advisor-cards { display: flex; flex-direction: column; gap: 7px; }
+  .adv-card {
+    background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent); border-radius: 9px; padding: 8px 11px;
+    font-size: 12px; line-height: 1.5; color: #d8e0f2; white-space: pre-wrap;
+  }
+  .adv-card.ok { border-left-color: #34d399; }
+  .adv-card.warn { border-left-color: #fbbf24; }
+  .onboard-card {
+    margin: 0 24px 12px; padding: 14px 16px; border-radius: 14px;
+    background: var(--card); border: 1px solid var(--accent);
+    backdrop-filter: blur(12px);
+  }
+  .onboard-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .onboard-head h3 { font-size: 13.5px; font-weight: 700; color: #fff; margin: 0; }
+  .onboard-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .onboard-step {
+    background: var(--soft); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 11px; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--muted);
+  }
+  .onboard-step strong { color: #fff; font-size: 12px; }
+  .onboard-num {
+    display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); color: #0a0c14; font-size: 10.5px; font-weight: 800; margin-right: 5px;
   }
   .report-box {
     flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap;
@@ -566,7 +601,7 @@
     <div class="spacer"></div>
 
     <div class="update-card">
-      <div class="ver-row"><span class="dot"></span><span id="verText">v1.4.0</span></div>
+      <div class="ver-row"><span class="dot"></span><span id="verText">v1.5.0</span></div>
       <button class="upd-btn" id="btnUpdate" data-i18n="check_upd">Обновить с GitHub</button>
       <div class="upd-state" id="updState">GitHub · oloStar1337/vice8</div>
     </div>
@@ -592,6 +627,28 @@
             <button class="btn btn-primary btn-play" id="btnPlay">▶ &nbsp; <span data-i18n="play">ИГРАТЬ</span></button>
             <button class="btn btn-glass" id="btnWarm" data-i18n="warm">Прогреть кэш</button>
             <button class="btn btn-glass" id="btnPickGameHero" style="display:none" data-i18n="pick_game">Указать папку игры</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="onboard-card" id="onboardCard" style="display:none">
+        <div class="onboard-head">
+          <h3 data-i18n="onboard_title">Быстрая установка (3 шага)</h3>
+        </div>
+        <div class="onboard-steps">
+          <div class="onboard-step">
+            <div><span class="onboard-num">1</span><strong data-i18n="onboard_s1_t">Папка с игрой</strong></div>
+            <span data-i18n="onboard_s1_d">Выберите папку с game_scarlett_master.exe</span>
+            <button class="btn btn-primary" id="btnPickGameOnboard" style="height:28px;font-size:11.5px;padding:0 10px" data-i18n="pick_game">Указать папку игры</button>
+          </div>
+          <div class="onboard-step">
+            <div><span class="onboard-num">2</span><strong data-i18n="onboard_s2_t">Библиотеки DLL</strong></div>
+            <span data-i18n="onboard_s2_d">D3D12, SDL3 и FSR докачаются сами при запуске</span>
+            <button class="btn" id="btnRepairOnboard" style="height:28px;font-size:11.5px;padding:0 10px" data-i18n="repair">Докачать DLL</button>
+          </div>
+          <div class="onboard-step">
+            <div><span class="onboard-num">3</span><strong data-i18n="onboard_s3_t">Запуск</strong></div>
+            <span data-i18n="onboard_s3_d">Нажмите «Прогреть кэш» (1 раз), затем «ИГРАТЬ»</span>
           </div>
         </div>
       </div>
@@ -796,34 +853,45 @@
         <div>
           <h2 data-i18n="tele_title">Журнал заездов</h2>
         </div>
-        <button class="btn" id="btnOpenRuns" data-i18n="open_folder">Открыть папку</button>
+        <div class="pill-group">
+          <select class="select" id="compareRunSelect" style="height:34px;font-size:12px;max-width:220px">
+            <option value="">A/B: без сравнения</option>
+          </select>
+          <button class="btn" id="btnOpenRuns" data-i18n="open_folder">Открыть папку</button>
+        </div>
       </div>
 
       <div class="tele-layout">
         <div class="runs-list" id="runsList"></div>
         <div class="panel">
           <div class="kpi-row">
-            <div class="kpi c1"><span data-i18n="k_native">Нативный FPS</span><strong id="kNative">—</strong></div>
-            <div class="kpi c2"><span data-i18n="k_shown">Вывод FPS</span><strong id="kShown">—</strong></div>
-            <div class="kpi c3"><span data-i18n="k_p99">P99 окон, мс</span><strong id="kP99">—</strong></div>
-            <div class="kpi c4"><span data-i18n="k_vram">Пик VRAM, МиБ</span><strong id="kVram">—</strong></div>
+            <div class="kpi c1"><span data-i18n="k_native">Нативный FPS</span><strong id="kNative">—</strong><small id="dNative"></small></div>
+            <div class="kpi c2"><span data-i18n="k_shown">Вывод FPS</span><strong id="kShown">—</strong><small id="dShown"></small></div>
+            <div class="kpi c3"><span data-i18n="k_p99">P99 окон, мс</span><strong id="kP99">—</strong><small id="dP99"></small></div>
+            <div class="kpi c4"><span data-i18n="k_vram">Пик VRAM, МиБ</span><strong id="kVram">—</strong><small id="dVram"></small></div>
+            <div class="kpi c5"><span data-i18n="k_prep">CPU prep, мс</span><strong id="kPrep">—</strong><small id="dPrep"></small></div>
+            <div class="kpi c6"><span data-i18n="k_hitch">Hitches / &gt;25ms</span><strong id="kHitch">—</strong><small id="dLate"></small></div>
           </div>
           <div class="chart-head">
             <span data-i18n="chart_title">Нативный FPS / активные окна</span>
-            <span id="chartRange" style="color:var(--cyan);font-family:Consolas,monospace">—</span>
+            <span id="chartRange" style="color:var(--accent);font-family:Consolas,monospace">—</span>
           </div>
-          <div class="chart-box">
-            <svg id="fpsSvg" viewBox="0 0 600 92" preserveAspectRatio="none" style="width:100%;height:100%">
+          <div class="chart-box" id="chartBox">
+            <svg id="fpsSvg" viewBox="0 0 600 120" preserveAspectRatio="none" style="width:100%;height:100%;display:block">
               <defs>
                 <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#38e4c6" stop-opacity="0.32"/>
-                  <stop offset="100%" stop-color="#38e4c6" stop-opacity="0"/>
+                  <stop offset="0%" style="stop-color:var(--accent);stop-opacity:0.32"/>
+                  <stop offset="100%" style="stop-color:var(--accent);stop-opacity:0"/>
                 </linearGradient>
               </defs>
-              <path d="M0 23 H600 M0 46 H600 M0 69 H600" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+              <g id="fpsRefs"></g>
               <path id="fpsArea" fill="url(#areaGrad)" d=""/>
-              <path id="fpsLine" fill="none" stroke="#38e4c6" stroke-width="2" stroke-linejoin="round" d=""/>
+              <path id="fpsLineCmp" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1.6" stroke-dasharray="5 4" stroke-linejoin="round" d=""/>
+              <path id="fpsLine" fill="none" style="stroke:var(--accent)" stroke-width="2.2" stroke-linejoin="round" d=""/>
+              <line id="fpsHoverLine" x1="0" y1="0" x2="0" y2="120" stroke="rgba(255,255,255,0.28)" stroke-width="1" opacity="0"/>
+              <circle id="fpsHoverDot" cx="0" cy="0" r="3.5" style="fill:var(--accent)" stroke="#fff" stroke-width="1.5" opacity="0"/>
             </svg>
+            <div class="chart-tip" id="chartTip"></div>
           </div>
           <div class="report-box" id="reportBox"></div>
         </div>
@@ -885,7 +953,11 @@ const I18N = {
     reset: "Сбросить правки", restore: "Вернуть прошлые", save: "Сохранить настройки",
     repair: "Докачать DLL", pick_game: "Указать папку игры", pick_game_short: "Папка игры", game_dir_saved: "Папка игры сохранена:", diag_title: "Диагностика системы", diag_note: "Автоматическая проверка железа, кэша шейдеров, файла подкачки и настроек RDNA 2.",
     recheck: "Обновить проверку", tele_title: "Журнал заездов", open_folder: "Открыть папку",
-    k_native: "Нативный FPS", k_shown: "Вывод FPS", k_p99: "P99 окон, мс", k_vram: "Пик VRAM, МиБ",
+    k_native: "Нативный FPS", k_shown: "Вывод FPS", k_p99: "P99 окон, мс", k_vram: "Пик VRAM, МиБ", k_prep: "CPU prep, мс", k_hitch: "Фризы / >25ms",
+    onboard_title: "Быстрая установка (3 шага)",
+    onboard_s1_t: "Папка с игрой", onboard_s1_d: "Выберите папку с game_scarlett_master.exe",
+    onboard_s2_t: "Библиотеки DLL", onboard_s2_d: "D3D12, SDL3 и FSR докачаются сами при запуске",
+    onboard_s3_t: "Запуск", onboard_s3_d: "Нажмите «Прогреть кэш» (1 раз), затем «ИГРАТЬ»",
     chart_title: "Нативный FPS / активные окна", run_files: "Файлы заезда", rescan: "Обновить журнал",
     close: "Закрыть", open_release: "GitHub ↗", install_upd: "Установить", installing_upd: "Загрузка обновления…", limit: "Лимит", saved: "Настройки сохранены!",
     restored: "Прошлый профиль восстановлен.", launching: "Запуск VICE8…", warming: "Прогрев шейдеров…",
@@ -922,7 +994,11 @@ const I18N = {
     reset: "Reset changes", restore: "Restore previous", save: "Save settings",
     repair: "Get missing DLLs", pick_game: "Select game folder", pick_game_short: "Game folder", game_dir_saved: "Game folder saved:", diag_title: "PC Check", diag_note: "Live health check for GPU, RAM/pagefile, shader cache, disk space, and RDNA 2 safety.",
     recheck: "Re-check", tele_title: "Run History", open_folder: "Open folder",
-    k_native: "Native FPS", k_shown: "Presented FPS", k_p99: "Window P99, ms", k_vram: "Peak VRAM, MiB",
+    k_native: "Native FPS", k_shown: "Presented FPS", k_p99: "Window P99, ms", k_vram: "Peak VRAM, MiB", k_prep: "CPU prep, ms", k_hitch: "Hitches / >25ms",
+    onboard_title: "Quick Setup (3 steps)",
+    onboard_s1_t: "Game folder", onboard_s1_d: "Select the folder containing game_scarlett_master.exe",
+    onboard_s2_t: "Runtime DLLs", onboard_s2_d: "D3D12, SDL3 and FSR download automatically on launch",
+    onboard_s3_t: "Play", onboard_s3_d: "Click Pre-warm cache once, then hit PLAY",
     chart_title: "Native FPS / active windows", run_files: "Run files", rescan: "Refresh list",
     close: "Close", open_release: "GitHub ↗", install_upd: "Install update", installing_upd: "Downloading update…", limit: "Limit", saved: "Settings saved!",
     restored: "Previous profile restored.", launching: "Launching VICE8…", warming: "Pre-warming shaders…",
@@ -1380,13 +1456,72 @@ async function loadDiag() {
 document.getElementById("diagGrid").addEventListener("click", e=>{
   if(e.target.id==="vcDownload") call("open_url",{url:"https://aka.ms/vs/17/release/vc_redist.x64.exe"});
 });
+let currentMetrics = null;
+let compareMetrics = null;
+
+function parseNum(v) {
+  const n = parseFloat(String(v ?? "").replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
+function fmtDelta(id, a, b, unit, lowerBetter = false) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const na = parseNum(a), nb = parseNum(b);
+  if (na == null || nb == null) { el.textContent = ""; el.className = ""; return; }
+  const d = na - nb;
+  if (Math.abs(d) < 0.05) { el.textContent = "≈ 0"; el.className = ""; return; }
+  const good = lowerBetter ? d < 0 : d > 0;
+  el.textContent = `${d > 0 ? "+" : ""}${d.toFixed(unit === " MiB" ? 0 : 1)}${unit}`;
+  el.className = good ? "up" : "down";
+}
+
+function drawTelemetryChart() {
+  const fps = (currentMetrics && currentMetrics.fps) || [];
+  const cmpFps = (compareMetrics && compareMetrics.fps) || [];
+  const line = document.getElementById("fpsLine");
+  const lineCmp = document.getElementById("fpsLineCmp");
+  const area = document.getElementById("fpsArea");
+  const refs = document.getElementById("fpsRefs");
+  if (fps.length < 2) {
+    document.getElementById("chartRange").textContent = "—";
+    line.setAttribute("d", ""); area.setAttribute("d", ""); lineCmp.setAttribute("d", ""); refs.innerHTML = "";
+    return;
+  }
+  const allVals = cmpFps.length > 1 ? fps.concat(cmpFps) : fps;
+  const min = Math.min(...fps), max = Math.max(...fps);
+  const top = Math.max(65, Math.ceil(Math.max(...allVals) * 1.12));
+  document.getElementById("chartRange").textContent = `${min} – ${max} FPS · ${fps.length} win`;
+  const yOf = v => 112 - 102 * Math.max(0, v) / top;
+  // 30 / 60 FPS reference lines.
+  refs.innerHTML = [30, 60].filter(r => r <= top).map(r => {
+    const ry = yOf(r).toFixed(1);
+    return `<line x1="0" y1="${ry}" x2="600" y2="${ry}" stroke="rgba(255,255,255,0.10)" stroke-dasharray="4 4" stroke-width="1"/>` +
+           `<text x="6" y="${(yOf(r) - 3).toFixed(1)}" fill="rgba(255,255,255,0.42)" font-size="9" font-family="Consolas,monospace">${r} FPS</text>`;
+  }).join("");
+  const pts = fps.map((v, i) => [600 * i / (fps.length - 1), yOf(v)]);
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
+  line.setAttribute("d", d);
+  area.setAttribute("d", `${d} L600,120 L0,120 Z`);
+  if (cmpFps.length > 1) {
+    const cpts = cmpFps.map((v, i) => [600 * i / (cmpFps.length - 1), yOf(v)]);
+    lineCmp.setAttribute("d", cpts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" "));
+  } else {
+    lineCmp.setAttribute("d", "");
+  }
+}
+
 async function loadRuns() {
   const list = await call("list_runs");
   const box = document.getElementById("runsList");
-  box.innerHTML = list.map(r => {
-    const label = r.name.replace(/^\d{4}-(\d\d)-(\d\d)_(\d\d)(\d\d)\d\d_/, "$2.$1  $3:$4   ");
-    return `<div class="run-item" data-path="${r.path}" title="${r.name}">${label}</div>`;
-  }).join("");
+  const cmpSel = document.getElementById("compareRunSelect");
+  const prevCmp = cmpSel ? cmpSel.value : "";
+  const fmtName = n => n.replace(/^\d{4}-(\d\d)-(\d\d)_(\d\d)(\d\d)\d\d_/, "$2.$1  $3:$4   ");
+  box.innerHTML = list.map(r => `<div class="run-item" data-path="${r.path}" title="${r.name}">${fmtName(r.name)}</div>`).join("");
+  if (cmpSel) {
+    cmpSel.innerHTML = `<option value="">A/B: без сравнения</option>` + list.map(r => `<option value="${r.path}">${fmtName(r.name)}</option>`).join("");
+    if (prevCmp && list.some(r => r.path === prevCmp)) cmpSel.value = prevCmp;
+  }
   box.querySelectorAll(".run-item").forEach(el => {
     el.onclick = () => selectRun(el.dataset.path, el);
   });
@@ -1398,28 +1533,74 @@ async function selectRun(path, el) {
   document.querySelectorAll(".run-item").forEach(i => i.classList.remove("active"));
   if (el) el.classList.add("active");
   const m = await call("get_run_metrics", { path });
+  currentMetrics = m;
   document.getElementById("kNative").textContent = m.native || "—";
   document.getElementById("kShown").textContent = m.shown || "—";
   document.getElementById("kP99").textContent = m.p99 || "—";
   document.getElementById("kVram").textContent = m.vram || "—";
-  const fps = m.fps || [];
-  const line = document.getElementById("fpsLine");
-  const area = document.getElementById("fpsArea");
-  if (fps.length > 1) {
-    const min = Math.min(...fps), max = Math.max(...fps);
-    document.getElementById("chartRange").textContent = `${min} – ${max} FPS`;
-    const top = Math.max(1, max);
-    const pts = fps.map((v, i) => [600 * i / (fps.length - 1), 88 - 80 * v / top]);
-    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(" ");
-    line.setAttribute("d", d);
-    area.setAttribute("d", `${d} L600,92 L0,92 Z`);
-  } else {
-    document.getElementById("chartRange").textContent = "—";
-    line.setAttribute("d", ""); area.setAttribute("d", "");
+  document.getElementById("kPrep").textContent = m.prep || "—";
+  document.getElementById("kHitch").textContent = m.hitches ?? "—";
+  document.getElementById("dLate").textContent = m.late && m.late !== "—" ? `>25ms: ${m.late}` : "";
+  const cmp = compareMetrics;
+  fmtDelta("dNative", m.native, cmp?.native, " FPS", false);
+  fmtDelta("dShown", m.shown, cmp?.shown, " FPS", false);
+  fmtDelta("dP99", m.p99, cmp?.p99, " ms", true);
+  fmtDelta("dVram", m.vram, cmp?.vram, " MiB", true);
+  fmtDelta("dPrep", m.prep, cmp?.prep, " ms", true);
+  drawTelemetryChart();
+
+  const cards = [];
+  if (m.pressure) {
+    const ok = /low|normal|ok|низк|норм/i.test(m.pressure) && !/warn|high|limit|высок/i.test(m.pressure);
+    cards.push(`<div class="adv-card ${ok ? "ok" : "warn"}"><strong>VRAM:</strong> ${escHtml(m.pressure)}</div>`);
   }
-  const head = `${m.pressure || ""}\n\nCPU prep: ${m.prep} ms   ·   Shared: ${m.shared} MiB   ·   Hitches: ${m.hitches}\n>25 ms: ${m.late}   ·   WARN: ${m.warnings}   ·   ERROR: ${m.errors}`;
-  document.getElementById("reportBox").textContent = head + (m.advisor_md ? `\n\n${m.advisor_md}` : "");
+  cards.push(`<div class="adv-card"><strong>Диагностика:</strong> CPU prep ${escHtml(String(m.prep))} ms · Shared ${escHtml(String(m.shared))} MiB · Hitches ${escHtml(String(m.hitches))} · WARN ${escHtml(String(m.warnings))} · ERROR ${escHtml(String(m.errors))}</div>`);
+  if (m.advisor_md) {
+    cards.push(`<div class="adv-card warn">${escHtml(m.advisor_md)}</div>`);
+  }
+  document.getElementById("reportBox").innerHTML = `<div class="advisor-cards">${cards.join("")}</div>`;
 }
+
+document.getElementById("compareRunSelect")?.addEventListener("change", async e => {
+  const path = e.target.value;
+  compareMetrics = path ? await call("get_run_metrics", { path }) : null;
+  if (currentMetrics) {
+    fmtDelta("dNative", currentMetrics.native, compareMetrics?.native, " FPS", false);
+    fmtDelta("dShown", currentMetrics.shown, compareMetrics?.shown, " FPS", false);
+    fmtDelta("dP99", currentMetrics.p99, compareMetrics?.p99, " ms", true);
+    fmtDelta("dVram", currentMetrics.vram, compareMetrics?.vram, " MiB", true);
+    fmtDelta("dPrep", currentMetrics.prep, compareMetrics?.prep, " ms", true);
+    drawTelemetryChart();
+  }
+});
+
+const chartBoxEl = document.getElementById("chartBox");
+chartBoxEl?.addEventListener("mousemove", e => {
+  const fps = (currentMetrics && currentMetrics.fps) || [];
+  const tip = document.getElementById("chartTip");
+  const hl = document.getElementById("fpsHoverLine");
+  const hd = document.getElementById("fpsHoverDot");
+  if (fps.length < 2) return;
+  const r = chartBoxEl.getBoundingClientRect();
+  const rel = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const idx = Math.round(rel * (fps.length - 1));
+  const v = fps[idx];
+  const cmpFps = (compareMetrics && compareMetrics.fps) || [];
+  const allVals = cmpFps.length > 1 ? fps.concat(cmpFps) : fps;
+  const top = Math.max(65, Math.ceil(Math.max(...allVals) * 1.12));
+  const x = 600 * idx / (fps.length - 1);
+  const y = 112 - 102 * Math.max(0, v) / top;
+  hl.setAttribute("x1", x); hl.setAttribute("x2", x); hl.setAttribute("opacity", "1");
+  hd.setAttribute("cx", x); hd.setAttribute("cy", y); hd.setAttribute("opacity", "1");
+  const ms = v > 0 ? (1000 / v).toFixed(1) : "—";
+  tip.textContent = `#${idx + 1} · ${v} FPS · ${ms} ms`;
+  tip.style.opacity = "1";
+});
+chartBoxEl?.addEventListener("mouseleave", () => {
+  document.getElementById("chartTip").style.opacity = "0";
+  document.getElementById("fpsHoverLine").setAttribute("opacity", "0");
+  document.getElementById("fpsHoverDot").setAttribute("opacity", "0");
+});
 
 // Nav
 document.querySelectorAll(".nav-item[data-page]").forEach(btn => {
@@ -1561,6 +1742,8 @@ async function prepare(cmd, data={}) {
 function updateGameDirUi(gameOk, gameDir) {
   const heroBtn = document.getElementById("btnPickGameHero");
   if (heroBtn) heroBtn.style.display = gameOk ? "none" : "inline-flex";
+  const onboard = document.getElementById("onboardCard");
+  if (onboard) onboard.style.display = gameOk ? "none" : "block";
   const lbl = document.getElementById("prefsGameDir");
   if (lbl) lbl.textContent = gameDir || "—";
 }
@@ -1577,6 +1760,8 @@ async function pickGameDir() {
   } catch (e) { toast(String(e)); }
 }
 document.getElementById("btnPickGameHero").onclick = pickGameDir;
+document.getElementById("btnPickGameOnboard")?.addEventListener("click", pickGameDir);
+document.getElementById("btnRepairOnboard")?.addEventListener("click", () => prepare("repair_runtime"));
 document.getElementById("btnPickGameDiag").onclick = pickGameDir;
 document.getElementById("btnPickGamePrefs").onclick = pickGameDir;
 

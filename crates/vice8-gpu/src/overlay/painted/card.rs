@@ -152,7 +152,9 @@ fn draw_progress_bar(c: &mut Canvas, x: f32, y: f32, w: f32, h: f32, frac: f32, 
 fn draw_graph(c: &mut Canvas, s: &Snapshot, t: &ThemePalette, x: f32, y: f32, w: f32, h: f32, k: f32) {
     fill_round_rect(c, x, y, x + w, y + h, 6.0 * k, t.bar_bg, 0.52);
     let max_ms = s.history_ms.iter().copied().fold(50.0f32, f32::max).clamp(35.0, 120.0);
-    // 33.3 ms reference line (30 FPS).
+    // 16.7 ms (60 FPS) & 33.3 ms (30 FPS) reference lines.
+    let ref60_y = y + h - (16.7 / max_ms).clamp(0.0, 1.0) * h;
+    fill_rect(c, x + 2.0 * k, ref60_y, x + w - 2.0 * k, ref60_y + (1.0 * k).max(1.0), t.good, 0.22);
     let ref_y = y + h - (33.3 / max_ms).clamp(0.0, 1.0) * h;
     fill_rect(c, x + 2.0 * k, ref_y, x + w - 2.0 * k, ref_y + (1.0 * k).max(1.0), [255, 255, 255], 0.16);
 
@@ -219,7 +221,7 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     fill_round_rect(&mut c, x0, 14.0 * k, x0 + 26.0 * k, 36.0 * k, 6.0 * k, t.accent, 0.98);
     c.text(x0 + 5.5 * k, 15.5 * k, 13.0 * k, 800, [10, 12, 20], 1.0, Align::Left, "VI");
     c.text(x0 + 34.0 * k, 15.0 * k, 14.5 * k, 700, t.text, 1.0, Align::Left, "VICE8");
-    c.text(right_edge, 17.5 * k, 11.5 * k, 500, t.label, 0.95, Align::Right, "1.4.0");
+    c.text(right_edge, 17.5 * k, 11.5 * k, 500, t.label, 0.95, Align::Right, "1.5.0");
 
     // 2. Hero FPS
     let fg_on = s.generation.0 > 1;
@@ -292,14 +294,15 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     // VRAM
     let (v_used, v_budget) = s.vram.unwrap_or((0.0, 8.0));
     let v_frac = if v_budget > 0.0 { (v_used / v_budget) as f32 } else { 0.0 };
-    let v_col = if v_frac >= 0.92 {
-        t.danger
+    let (v_col, v_tag) = if v_frac >= 0.92 {
+        (t.danger, "LIMIT")
     } else if v_frac >= 0.80 {
-        t.warn
+        (t.warn, "HIGH")
     } else {
-        t.accent
+        (t.accent, "OK")
     };
     c.text(x0, ry, 12.0 * k, 500, t.label, 0.96, Align::Left, "VRAM");
+    c.text(x0 + 42.0 * k, ry + 1.0 * k, 9.5 * k, 700, v_col, 0.95, Align::Left, v_tag);
     let v_txt = format!("{v_used:.1} / {v_budget:.1} GB");
     c.text(right_edge, ry, 12.0 * k, 600, t.text, 1.0, Align::Right, &v_txt);
     draw_progress_bar(&mut c, x0, ry + 20.0 * k, inner_w, 8.0 * k, v_frac, v_col, t.bar_bg);
