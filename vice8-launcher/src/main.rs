@@ -242,17 +242,149 @@ fn run_ps(script: &str) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-fn is_runner_busy() -> bool {
+fn runner_mode() -> &'static str {
     let my_pid = std::process::id();
     let script = format!(
-        "if (Get-Process vice8,larp,game_scarlett_master -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} -and ($_.ProcessName -ne 'vice8' -or $_.Path -like '*\\bin\\vice8.exe') }}) {{ '1' }} else {{ '0' }}"
+        "$ErrorActionPreference='SilentlyContinue'; \
+         $procs=@(Get-CimInstance Win32_Process -Filter \"Name='vice8.exe' OR Name='larp.exe' OR Name='game_scarlett_master.exe'\" | Where-Object {{ $_.ProcessId -ne {my_pid} }}); \
+         $warming=$false; $playing=$false; \
+         foreach ($pr in $procs) {{ \
+           $n=[string]$pr.Name; $ep=[string]$pr.ExecutablePath; $cl=[string]$pr.CommandLine; \
+           if ($n -ieq 'vice8.exe') {{ \
+             if ($ep -like '*\\bin\\vice8.exe' -or $cl -match 'prepare-shaders') {{ \
+               if ($cl -match 'prepare-shaders') {{ $warming=$true }} else {{ $playing=$true }} \
+             }} \
+           }} else {{ \
+             $playing=$true \
+           }} \
+         }}; \
+         if ($warming) {{ 'warming' }} elseif ($playing) {{ 'playing' }} else {{ 'idle' }}"
     );
     let out = Command::new("powershell.exe")
         .env_remove("PSModulePath")
         .args(["-NoProfile", "-Command", &script])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
-    !matches!(out, Ok(o) if o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "0")
+    match out {
+        Ok(o) if o.status.success() => match String::from_utf8_lossy(&o.stdout).trim() {
+            "warming" => "warming",
+            "playing" => "playing",
+            "idle" => "idle",
+            _ => "idle",
+        },
+        _ => "idle",
+    }
+}
+
+fn is_runner_busy() -> bool {
+    runner_mode() != "idle"
+}
+
+fn parse_pair_slash(s: &str) -> Option<(u64, u64)> {
+    let (a, b) = s.split_once('/')?;
+    let a = a.trim().split_whitespace().next()?.parse::<u64>().ok()?;
+    let b = b.trim().split_whitespace().next()?.parse::<u64>().ok()?;
+    Some((a, b))
+}
+
+fn parse_prepare_log(text: &str) -> Value {
+    let mut reading: Option<u64> = None;
+    let mut progress: Option<(u64, u64)> = None;
+    let mut prepared: Option<(u64, u64, String)> = None;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("READING ") {
+            if let Some((x, total)) = parse_pair_slash(rest) {
+                if total > 0 {
+                    reading = Some(((x.saturating_mul(100)) / total).min(100));
+                }
+            }
+        } else if let Some(rest) = t.strip_prefix("PROGRESS ") {
+            if let Some((d, total)) = parse_pair_slash(rest) {
+                if total > 0 {
+                    progress = Some((d, total));
+                }
+            }
+        } else if let Some(rest) = t.strip_prefix("prepared") {
+            let rest = rest.trim();
+            if let Some((ok, total)) = parse_pair_slash(rest) {
+                prepared = Some((ok, total, t.to_string()));
+            }
+        }
+    }
+    if let Some((ok, total, summary)) = prepared {
+        return json!({
+            "phase": "done",
+            "percent": 100,
+            "done": ok,
+            "total": total,
+            "raw_pct": 100,
+            "summary": summary
+        });
+    }
+    if let Some((d, total)) = progress {
+        let raw_pct = ((d.saturating_mul(100)) / total).min(100);
+        let percent = 25 + ((d.saturating_mul(75)) / total).min(75);
+        return json!({
+            "phase": "compiling",
+            "percent": percent,
+            "done": d,
+            "total": total,
+            "raw_pct": raw_pct,
+            "summary": ""
+        });
+    }
+    if let Some(x) = reading {
+        let percent = ((x.saturating_mul(25)) / 100).min(25);
+        return json!({
+            "phase": "scanning",
+            "percent": percent,
+            "done": x,
+            "total": 100,
+            "raw_pct": x,
+            "summary": ""
+        });
+    }
+    json!({
+        "phase": "starting",
+        "percent": 2,
+        "done": 0,
+        "total": 0,
+        "raw_pct": 0,
+        "summary": ""
+    })
+}
+
+fn get_runner_status_json(p: &Paths) -> Value {
+    let mode = runner_mode();
+    let log_text = fs::read_to_string(&p.prepare_log).unwrap_or_default();
+    let mut v = parse_prepare_log(&log_text);
+    v["mode"] = json!(mode);
+    let mut err_msg = String::new();
+    if mode == "idle" && v["phase"].as_str() != Some("done") {
+        let err_path = p.vice8.join("logs").join("prepare-shaders.log.err");
+        if let Ok(err_text) = fs::read_to_string(&err_path) {
+            if let Some(line) = err_text
+                .lines()
+                .rev()
+                .map(str::trim)
+                .find(|l| !l.is_empty() && l.contains("Error:"))
+            {
+                err_msg = line.chars().take(260).collect();
+            }
+        }
+    }
+    v["error"] = json!(err_msg);
+    v
+}
+
+fn cancel_warmup() -> Result<Value, String> {
+    let script = "$ErrorActionPreference='SilentlyContinue'; \
+        Get-CimInstance Win32_Process -Filter \"Name='vice8.exe'\" | Where-Object { $_.CommandLine -match 'prepare-shaders' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; \
+        Get-CimInstance Win32_Process -Filter \"Name='powershell.exe'\" | Where-Object { $_.CommandLine -match '-WarmMain' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; \
+        'OK'";
+    let _ = run_ps(script);
+    Ok(json!({ "cancelled": true }))
 }
 
 fn read_prepared_shaders(log: &Path) -> Option<u64> {
@@ -1845,7 +1977,12 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
     let needs_auto_warm = !warm
         && read_prepared_shaders(&p.prepare_log).unwrap_or(0) == 0
         && !p.drawn_pipelines.is_file();
+    let logs_dir = p.vice8.join("logs");
+    let prepare_err = logs_dir.join("prepare-shaders.log.err");
     if needs_auto_warm {
+        let _ = fs::create_dir_all(&logs_dir);
+        let _ = fs::write(&p.prepare_log, "");
+        let _ = fs::remove_file(&prepare_err);
         let mut wcmd = Command::new("powershell.exe");
         wcmd.env_remove("PSModulePath")
             .args([
@@ -1898,6 +2035,9 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
         "-SkipVramPrompt",
     ]);
     if warm {
+        let _ = fs::create_dir_all(&logs_dir);
+        let _ = fs::write(&p.prepare_log, "");
+        let _ = fs::remove_file(&prepare_err);
         cmd.arg("-WarmMain");
     } else {
         let advisor = data["advisor"].as_str().unwrap_or("auto");
@@ -2094,8 +2234,14 @@ fn list_vram_apps_json(p: &Paths) -> Result<Value, String> {
 }
 
 fn close_vram_apps_json(p: &Paths, data: &Value) -> Result<Value, String> {
-    if is_runner_busy() {
-        return Err("Close the game first.".to_string());
+    match runner_mode() {
+        "warming" => {
+            return Err(
+                "Shader pre-warming is in progress — wait or cancel it first.".to_string(),
+            );
+        }
+        "playing" => return Err("Close the game first.".to_string()),
+        _ => {}
     }
     let protected = [
         "dwm",
@@ -2265,6 +2411,8 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         }
         "list_vram_apps" => list_vram_apps_json(p),
         "close_vram_apps" => close_vram_apps_json(p, data),
+        "get_runner_status" => Ok(get_runner_status_json(p)),
+        "cancel_warmup" => cancel_warmup(),
         "export_logs_zip" => export_logs_zip(p),
         "launch_game" => spawn_session(p, false, data),
         "warm_shaders" => spawn_session(p, true, data),
@@ -2472,5 +2620,31 @@ mod updater_tests {
         assert!(!is_valid_update_url(
             "https://github.com/oloStar1337/vice8/releases/download/v1.8.2/VICE8'.exe"
         ));
+    }
+
+    #[test]
+    fn test_parse_prepare_log() {
+        let s0 = super::parse_prepare_log("");
+        assert_eq!(s0["phase"], "starting");
+        assert_eq!(s0["percent"], 2);
+
+        let s1 = super::parse_prepare_log("cache_dir foo\nREADING 48/100\n");
+        assert_eq!(s1["phase"], "scanning");
+        assert_eq!(s1["percent"], 12);
+        assert_eq!(s1["raw_pct"], 48);
+
+        let s2 = super::parse_prepare_log("READING 100/100\nPROGRESS 6400/12800\n");
+        assert_eq!(s2["phase"], "compiling");
+        assert_eq!(s2["done"], 6400);
+        assert_eq!(s2["total"], 12800);
+        assert_eq!(s2["percent"], 62);
+
+        let s3 = super::parse_prepare_log(
+            "PROGRESS 12800/12800\nprepared     12750/12800 shaders (0 cached, 12750 newly translated, 12750 pipelines, 50 skipped)\n",
+        );
+        assert_eq!(s3["phase"], "done");
+        assert_eq!(s3["percent"], 100);
+        assert_eq!(s3["done"], 12750);
+        assert_eq!(s3["total"], 12800);
     }
 }

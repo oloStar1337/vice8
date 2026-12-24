@@ -214,6 +214,37 @@
   }
   .hero-actions { display: flex; gap: 14px; align-items: center; }
 
+  .warm-banner {
+    margin-top: 16px; max-width: 520px; padding: 12px 14px; border-radius: 14px;
+    background: rgba(12, 16, 28, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+  .warm-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .warm-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .warm-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px;
+    background: var(--accent); box-shadow: 0 0 10px var(--accent);
+    animation: warmPulse 1.4s ease-in-out infinite;
+  }
+  .warm-dot.playing { background: #34d399; box-shadow: 0 0 10px #34d399; animation: none; }
+  @keyframes warmPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.85); } }
+  .warm-title { font-size: 12.5px; font-weight: 700; color: #f3f6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .warm-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .warm-pct { font-size: 12px; font-weight: 800; color: var(--accent); font-family: Consolas, monospace; }
+  .warm-bar-track {
+    width: 100%; height: 6px; border-radius: 999px; overflow: hidden;
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .warm-bar-fill {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2, #a855f7));
+    transition: width 0.4s ease;
+  }
+  .warm-bar-fill.playing { background: linear-gradient(90deg, #10b981, #34d399); }
+  .warm-bar-fill.indeterminate { animation: warmPulse 1.5s ease-in-out infinite; }
+  .warm-sub { margin-top: 6px; font-size: 11px; color: var(--muted); line-height: 1.35; }
+
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     height: 36px; padding: 0 15px; border-radius: 9px;
@@ -652,6 +683,17 @@
             <button class="btn btn-glass" id="btnWarm" data-i18n="warm">Прогреть кэш</button>
             <button class="btn btn-glass" id="btnPickGameHero" style="display:none" data-i18n="pick_game">Указать папку игры</button>
           </div>
+          <div class="warm-banner" id="warmBanner" style="display:none">
+            <div class="warm-top">
+              <div class="warm-title-wrap"><span class="warm-dot" id="warmDot"></span><span class="warm-title" id="warmTitle">—</span></div>
+              <div class="warm-right">
+                <span class="warm-pct" id="warmPct">0%</span>
+                <button class="btn" id="btnCancelWarm" style="height:24px;padding:0 10px;font-size:11px;display:none" data-i18n="cancel_warm">Отменить</button>
+              </div>
+            </div>
+            <div class="warm-bar-track"><div class="warm-bar-fill" id="warmBarFill" style="width:0%"></div></div>
+            <div class="warm-sub" id="warmSub"></div>
+          </div>
         </div>
       </div>
 
@@ -1020,6 +1062,17 @@ const I18N = {
     chart_title: "Нативный FPS / активные окна", run_files: "Файлы заезда", rescan: "Обновить журнал",
     close: "Закрыть", open_release: "GitHub ↗", install_upd: "Установить", installing_upd: "Загрузка обновления…", limit: "Лимит", saved: "Настройки сохранены!",
     restored: "Прошлый профиль восстановлен.", launching: "Запуск VICE8…", warming: "Прогрев шейдеров…",
+    warm_checking_dll: "Проверяю DLL и готовлю запуск…",
+    warm_starting: "Запуск прогрева шейдеров…",
+    warm_scanning: "Сканирование файлов игры…",
+    warm_compiling: "Компиляция шейдеров и пайплайнов…",
+    warm_auto_hint: "Первый запуск занимает 2–5 минут — после завершения игра стартует автоматически.",
+    warm_manual_hint: "Кэш подготавливается в фоне. Не запускайте игру до завершения.",
+    warm_done_toast: "Шейдеры прогреты:",
+    warm_cancelled: "Прогрев отменён",
+    cancel_warm: "Отменить",
+    game_running: "Игра запущена — VICE8 активен",
+    game_running_hint: "Окно лаунчера можно свернуть. Закройте игру перед сменой настроек или модов.",
     free: "Свободно", used: "Занято", headroom: "Запас", need: "Не хватает", unit: "МиБ",
     up_to_date: "Актуально", checking: "Проверка GitHub…", upd_avail: "Доступна", no_net: "Нет связи с GitHub",
     adv: ["Авто · предупреждения", "Всегда показывать", "Тихо · только отчёт", "Выключен"],
@@ -1073,6 +1126,17 @@ const I18N = {
     chart_title: "Native FPS / active windows", run_files: "Run files", rescan: "Refresh list",
     close: "Close", open_release: "GitHub ↗", install_upd: "Install update", installing_upd: "Downloading update…", limit: "Limit", saved: "Settings saved!",
     restored: "Previous profile restored.", launching: "Launching VICE8…", warming: "Pre-warming shaders…",
+    warm_checking_dll: "Checking DLLs and preparing launch…",
+    warm_starting: "Starting shader pre-warm…",
+    warm_scanning: "Scanning game shader files…",
+    warm_compiling: "Compiling shaders & pipelines…",
+    warm_auto_hint: "First run takes 2–5 minutes — the game will launch automatically once done.",
+    warm_manual_hint: "Cache is warming in the background. Wait for it to finish before playing.",
+    warm_done_toast: "Shaders pre-warmed:",
+    warm_cancelled: "Shader pre-warm cancelled",
+    cancel_warm: "Cancel",
+    game_running: "Game is running — VICE8 active",
+    game_running_hint: "You can minimize the launcher. Close the game before changing settings or mods.",
     free: "Free", used: "Used", headroom: "Headroom", need: "Need", unit: "MiB",
     up_to_date: "Up to date", checking: "Checking GitHub…", upd_avail: "Update:", no_net: "GitHub unreachable",
     adv: ["Auto · warnings only", "Always show", "Silent · report only", "Off"],
@@ -1902,34 +1966,131 @@ document.getElementById("btnRestore").onclick = async () => {
   } catch (e) { toast(String(e)); }
 };
 let preparing = false;
+let activePrepareCmd = null;
+let lastRunnerMode = "idle";
+let runnerPollTimer = null;
+
+function setRunButtonsDisabled(dis) {
+  ["btnRepair","btnPlay","btnWarm"].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.disabled = dis;
+  });
+}
+
+function renderRunnerStatus(rs) {
+  const banner = document.getElementById("warmBanner");
+  const dot = document.getElementById("warmDot");
+  const title = document.getElementById("warmTitle");
+  const pct = document.getElementById("warmPct");
+  const fill = document.getElementById("warmBarFill");
+  const sub = document.getElementById("warmSub");
+  const cancelBtn = document.getElementById("btnCancelWarm");
+  if (!banner) return;
+  const t = I18N[state.lang];
+  const mode = (rs && rs.mode) || "idle";
+
+  if (mode === "warming") {
+    banner.style.display = "block";
+    dot.className = "warm-dot";
+    fill.className = "warm-bar-fill" + (rs.phase === "starting" ? " indeterminate" : "");
+    const p = Math.max(0, Math.min(100, Number(rs.percent || 0)));
+    fill.style.width = `${Math.max(p, 3)}%`;
+    pct.style.display = "inline";
+    pct.textContent = `${p}%`;
+    cancelBtn.style.display = "inline-flex";
+    cancelBtn.disabled = false;
+    setRunButtonsDisabled(true);
+    if (rs.phase === "scanning") {
+      title.textContent = `${t.warm_scanning} ${Number(rs.raw_pct || 0)}%`;
+    } else if (rs.phase === "compiling" && rs.total > 0) {
+      title.textContent = `${t.warm_compiling} ${Number(rs.done).toLocaleString()} / ${Number(rs.total).toLocaleString()}`;
+    } else {
+      title.textContent = t.warm_starting;
+    }
+    sub.textContent = activePrepareCmd === "launch_game" ? t.warm_auto_hint : t.warm_manual_hint;
+  } else if (mode === "playing") {
+    banner.style.display = "block";
+    dot.className = "warm-dot playing";
+    fill.className = "warm-bar-fill playing";
+    fill.style.width = "100%";
+    pct.style.display = "none";
+    cancelBtn.style.display = "none";
+    title.textContent = t.game_running;
+    sub.textContent = t.game_running_hint;
+    setRunButtonsDisabled(true);
+  } else if (preparing) {
+    banner.style.display = "block";
+    dot.className = "warm-dot";
+    fill.className = "warm-bar-fill indeterminate";
+    fill.style.width = "8%";
+    pct.style.display = "none";
+    cancelBtn.style.display = "none";
+    title.textContent = t.warm_checking_dll;
+    sub.textContent = activePrepareCmd === "launch_game" && !state.shaders_warmed ? t.warm_auto_hint : "";
+    setRunButtonsDisabled(true);
+  } else {
+    banner.style.display = "none";
+    setRunButtonsDisabled(false);
+    if (lastRunnerMode === "warming" && rs && rs.phase === "done") {
+      state.shaders_warmed = true;
+      toast(`${t.warm_done_toast} ${Number(rs.done || 0).toLocaleString()} / ${Number(rs.total || 0).toLocaleString()}`);
+      if (document.getElementById("page-diag").classList.contains("active")) loadDiag();
+    }
+  }
+  lastRunnerMode = mode;
+}
+
+async function pollRunnerStatus() {
+  clearTimeout(runnerPollTimer);
+  try {
+    const rs = await call("get_runner_status");
+    renderRunnerStatus(rs);
+  } catch { /* ignore transient poll error */ }
+  const delay = (preparing || lastRunnerMode !== "idle") ? 1000 : 3000;
+  runnerPollTimer = setTimeout(pollRunnerStatus, delay);
+}
+
+document.getElementById("btnCancelWarm").onclick = async () => {
+  const btn = document.getElementById("btnCancelWarm");
+  btn.disabled = true;
+  try {
+    await call("cancel_warmup");
+    toast(I18N[state.lang].warm_cancelled);
+  } catch (e) {
+    toast(String(e));
+  } finally {
+    setTimeout(pollRunnerStatus, 400);
+  }
+};
+
 async function prepare(cmd, data={}) {
   if(preparing) return;
   preparing=true;
-  const buttons=["btnRepair","btnPlay","btnWarm"].map(id=>document.getElementById(id));
-  buttons.forEach(b=>b.disabled=true);
-  const el=document.getElementById("toast");
-  clearTimeout(window.__tt);
-  el.textContent = (cmd === "launch_game" && !state.shaders_warmed)
-    ? (state.lang==="ru"?"Первый запуск: обязательный прогрев шейдеров перед игрой…":"First run: mandatory shader pre-warm before launch…")
-    : (state.lang==="ru"?"Проверяю DLL и загружаю недостающие…":"Checking DLLs and downloading missing files…");
-  el.classList.add("show");
+  activePrepareCmd=cmd;
+  setRunButtonsDisabled(true);
+  renderRunnerStatus({ mode: lastRunnerMode, phase: "starting", percent: 2 });
+  pollRunnerStatus();
   try {
     const res = await call(cmd,data);
     if(cmd==="repair_runtime"){
       state.runtime_ok = true;
       await loadDiag();
       toast(state.lang==="ru"?"Библиотеки проверены":"Runtime files verified");
+    } else if (cmd==="warm_shaders") {
+      toast(I18N[state.lang].warming);
     } else {
-      if (cmd==="warm_shaders" || (res && res.auto_warmed)) state.shaders_warmed = true;
-      toast(cmd==="warm_shaders"?I18N[state.lang].warming:I18N[state.lang].launching);
+      if (res && res.auto_warmed) state.shaders_warmed = true;
+      toast(I18N[state.lang].launching);
     }
   } catch(e) {
+    const el=document.getElementById("toast");
     toast(String(e).slice(0,320));
     clearTimeout(window.__tt);
     window.__tt=setTimeout(()=>el.classList.remove("show"),10000);
   } finally {
     preparing=false;
-    buttons.forEach(b=>b.disabled=false);
+    activePrepareCmd=null;
+    setTimeout(pollRunnerStatus, 350);
     setTimeout(refreshVram,1200);
   }
 }
@@ -2069,6 +2230,7 @@ document.getElementById("updOpen").onclick = () => {
     }
     refreshVram();
     setInterval(refreshVram, 4000);
+    pollRunnerStatus();
     setTimeout(() => checkUpdate(true), 2500);
   } catch (e) { toast(String(e)); }
 })();
