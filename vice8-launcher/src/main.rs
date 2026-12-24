@@ -245,12 +245,13 @@ fn run_ps(script: &str) -> Result<String, String> {
 }
 
 fn is_runner_busy() -> bool {
-    let out = Command::new("powershell.exe").env_remove("PSModulePath")
-        .args([
-            "-NoProfile",
-            "-Command",
-            "if (Get-Process vice8,larp -ErrorAction SilentlyContinue) { '1' } else { '0' }",
-        ])
+    let my_pid = std::process::id();
+    let script = format!(
+        "if (Get-Process vice8,larp,game_scarlett_master -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} }}) {{ '1' }} else {{ '0' }}"
+    );
+    let out = Command::new("powershell.exe")
+        .env_remove("PSModulePath")
+        .args(["-NoProfile", "-Command", &script])
         .creation_flags(CREATE_NO_WINDOW)
         .output();
     !matches!(out, Ok(o) if o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "0")
@@ -308,14 +309,26 @@ fn recent_peak_vram(runs_dir: &Path) -> u64 {
 }
 
 fn get_vram_json(p: &Paths) -> Value {
-    let script = format!(
-        ". '{}'; $c = Get-RadeonUsage; $g = $c.Model; @{{ used = [int]$c.Used; total = [int]$c.Total; gpu = [string]$g }} | ConvertTo-Json -Compress",
-        p.gpu_ps1.to_string_lossy().replace('\'', "''")
-    );
+    let script = if p.gpu_ps1.is_file() {
+        format!(
+            ". '{}'; $c = Get-RadeonUsage; $g = $c.Model; @{{ used = [int]$c.Used; total = [int]$c.Total; gpu = [string]$g }} | ConvertTo-Json -Compress",
+            p.gpu_ps1.to_string_lossy().replace('\'', "''")
+        )
+    } else {
+        // Standalone fallback before runner/scripts are downloaded
+        "$g = Get-CimInstance Win32_VideoController | Where-Object { $_.AdapterRAM -gt 0 } | Sort-Object AdapterRAM -Descending | Select-Object -First 1; \
+         $tot = if ($g) { [int][math]::Round($g.AdapterRAM / 1MB) } else { 0 }; \
+         $used = 0; \
+         try { $s = (Get-Counter '\\GPU Adapter Memory(*)\\Dedicated Usage' -ErrorAction Stop).CounterSamples; if ($s) { $used = [int][math]::Round((($s | Measure-Object CookedValue -Maximum).Maximum) / 1MB) } } catch {}; \
+         $name = if ($g) { [string]$g.Name } else { 'GPU' }; \
+         @{ used = $used; total = $tot; gpu = $name } | ConvertTo-Json -Compress"
+            .to_string()
+    };
+    let busy = is_runner_busy();
     match run_ps(&script) {
         Ok(out) => {
             let mut v: Value = serde_json::from_str(&out).unwrap_or_else(|_| json!({}));
-            let peak = if is_runner_busy() {
+            let peak = if busy {
                 0
             } else {
                 recent_peak_vram(&p.runs_dir)
@@ -333,11 +346,11 @@ fn get_vram_json(p: &Paths) -> Value {
                 .to_string();
             v["gpu_short"] = json!(short_gpu);
             v["peak"] = json!(peak);
-            v["busy"] = json!(is_runner_busy());
+            v["busy"] = json!(busy);
             v
         }
         Err(e) => {
-            json!({ "error": e, "used": 0, "total": 0, "peak": 0, "gpu_short": "GPU", "busy": is_runner_busy() })
+            json!({ "error": e, "used": 0, "total": 0, "peak": 0, "gpu_short": "GPU", "busy": busy })
         }
     }
 }
@@ -346,6 +359,30 @@ fn get_state_json(p: &Paths) -> Value {
     let opt = read_ini(&p.opt_ini);
     let game = read_ini(&p.game_ini);
     let mut settings = serde_json::Map::new();
+    // Seed sensible defaults so fresh standalone installs never display blank "—" dropdowns.
+    for (k, v) in [
+        ("resolution", "1920x1080"),
+        ("frame_rate", "60"),
+        ("frame_generation", "2x"),
+        ("upscaler", "fsr"),
+        ("upscaler_mode", "quality"),
+        ("fsr_version", "default"),
+        ("upscaler_sharpening", "0.2"),
+        ("texture_detail", "1 level down"),
+        ("motion_blur", "off"),
+        ("anisotropy", "16"),
+        ("rt_fast_trace", "tlasonly"),
+        ("perf_overlay", "off"),
+        ("stream_budget", "2200"),
+        ("list_priority", "demand"),
+        ("thin_boost", "above"),
+        ("dstorage_yield_ms", "4"),
+        ("alias_tiled", "on"),
+        ("even_pacing", "on"),
+        ("keep_srv_layout", "off"),
+    ] {
+        settings.insert(k.to_string(), json!(v));
+    }
     let opt_keys = [
         "frame_rate",
         "stream_budget",
@@ -510,17 +547,23 @@ fn save_settings(p: &Paths, data: &Value) -> Result<Value, String> {
     let opt_new = update_ini_text(&opt_orig, &opt_upd);
     let game_new = update_ini_text(&game_orig, &game_upd);
 
-    // Guard: FG 2x requires keep_srv_layout = off
+    // Guard: FG 2x requires keep_srv_layout != on (missing defaults to off)
     let fg_2x = parse_ini(&game_new)
         .get("frame_generation")
         .is_some_and(|s| s.eq_ignore_ascii_case("2x"));
-    let srv_off = parse_ini(&opt_new)
+    let srv_on = parse_ini(&opt_new)
         .get("keep_srv_layout")
-        .is_some_and(|s| s.eq_ignore_ascii_case("off"));
-    if fg_2x && !srv_off {
+        .is_some_and(|s| s.eq_ignore_ascii_case("on"));
+    if fg_2x && srv_on {
         return Err("FG 2x requires keep_srv_layout = off.".to_string());
     }
 
+    if let Some(par) = p.opt_ini.parent() {
+        let _ = fs::create_dir_all(par);
+    }
+    if let Some(par) = p.game_ini.parent() {
+        let _ = fs::create_dir_all(par);
+    }
     let stamp = run_ps("Get-Date -Format 'yyyyMMdd-HHmmssfff'")?;
     let bdir = p.backup_dir.join(stamp);
     fs::create_dir_all(&p.backup_dir).map_err(|e| e.to_string())?;

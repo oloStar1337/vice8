@@ -3,6 +3,14 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.1] - 2026-12-24
+
+- **Standalone `VICE8.exe` Fixes**:
+  - Excluded the launcher's own PID from `is_runner_busy()` so standalone `VICE8.exe` no longer reports `"Close the runner first"` or disables **PLAY** against itself.
+  - Added an inline PowerShell GPU/VRAM probe fallback in `get_vram_json()` when `dev\launcher\gpu.ps1` has not been downloaded yet (removes the raw PowerShell error in the bottom VRAM bar).
+  - Seeded sensible defaults in `get_state_json()` and relaxed `keep_srv_layout` guard when missing so dropdowns never render as blank `—` and presets can be saved before the first download.
+- **Ready-Made Performance Presets**: Added 3 one-click presets in **Parameters → Graphics**: **Max FPS (8 GB)**, **Balanced 8 GB (Rec.)**, and **Quality (12+ GB)**.
+
 ## [1.7.0] - 2026-12-24
 
 - **Shadow Ringing Fix (`VICE8_D16_BIAS`, default ON)**: Scales `DepthBias` by `×256` when the title's 16-bit `D16_S8` depth target is hosted as 24-bit `D24_UNORM_S8_UINT`, eliminating concentric shadow rings around car headlights (ported from `vodka-rdna v1.5.0-pre.3` / `larp-more-better v0.8.1`). Set `VICE8_D16_BIAS=0` to disable.

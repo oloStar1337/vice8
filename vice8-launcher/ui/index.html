@@ -683,6 +683,12 @@
       </div>
 
       <div class="panel set-pane" data-set-pane="graphics">
+        <div class="preset-strip" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+          <span style="font-size:11.5px;font-weight:700;letter-spacing:0.4px;color:var(--muted);margin-right:4px;" data-i18n="presets_lbl">Профили:</span>
+          <button class="btn" data-preset="max_fps" style="height:30px;padding:0 12px;font-size:12px;" data-i18n="preset_max">Макс. FPS (8 ГБ)</button>
+          <button class="btn btn-primary" data-preset="balanced" style="height:30px;padding:0 12px;font-size:12px;" data-i18n="preset_bal">Баланс 8 ГБ (Реком.)</button>
+          <button class="btn" data-preset="quality" style="height:30px;padding:0 12px;font-size:12px;" data-i18n="preset_qual">Качество (12+ ГБ)</button>
+        </div>
         <div class="fields-grid" id="fieldsGraphics"></div>
       </div>
 
@@ -1008,6 +1014,7 @@ const I18N = {
     save_backups_empty: "Пока нет резервных копий. Нажмите «Создать бэкап», чтобы сохранить текущий прогресс.",
     save_bak_ok: "Бэкап создан:", save_restored_ok: "Восстановлено (страховочный бэкап сохранён).",
     save_imported_ok: "Сохранение импортировано:", save_bak_deleted: "Бэкап удалён.",
+    presets_lbl: "Профили:", preset_max: "Макс. FPS (8 ГБ)", preset_bal: "Баланс 8 ГБ (Реком.)", preset_qual: "Качество (12+ ГБ)",
   },
   en: {
     nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry",
@@ -1055,6 +1062,7 @@ const I18N = {
     save_backups_empty: "No backups yet. Click \"Create backup\" to snapshot your current progress.",
     save_bak_ok: "Backup created:", save_restored_ok: "Restored (auto safety backup saved).",
     save_imported_ok: "Save imported:", save_bak_deleted: "Backup deleted.",
+    presets_lbl: "Presets:", preset_max: "Max FPS (8 GB)", preset_bal: "Balanced 8 GB (Rec.)", preset_qual: "Quality (12+ GB)",
   }
 };
 
@@ -1728,6 +1736,42 @@ document.querySelectorAll("[data-theme-btn]").forEach(b => b.onclick = () => app
 // Actions
 document.getElementById("btnClean").onclick = () => call("clean_vram").catch(e => toast(String(e)));
 document.getElementById("btnRefreshVram").onclick = refreshVram;
+const PRESETS = {
+  max_fps: {
+    resolution: "1920x1080", frame_rate: "60", frame_generation: "2x",
+    upscaler_mode: "balanced", fsr_version: "3.1.6", upscaler_sharpening: "off",
+    texture_detail: "1 level down", motion_blur: "off", anisotropy: "8",
+    rt_fast_trace: "tlasonly", stream_budget: "2000", even_pacing: "on", alias_tiled: "on"
+  },
+  balanced: {
+    resolution: "1920x1080", frame_rate: "60", frame_generation: "2x",
+    upscaler_mode: "quality", fsr_version: "default", upscaler_sharpening: "0.2",
+    texture_detail: "1 level down", motion_blur: "off", anisotropy: "16",
+    rt_fast_trace: "tlasonly", stream_budget: "2200", even_pacing: "on", alias_tiled: "on"
+  },
+  quality: {
+    resolution: "2560x1440", frame_rate: "60", frame_generation: "2x",
+    upscaler_mode: "quality", fsr_version: "default", upscaler_sharpening: "0.2",
+    texture_detail: "1 level down", motion_blur: "off", anisotropy: "16",
+    rt_fast_trace: "all", stream_budget: "2200", even_pacing: "on", alias_tiled: "on"
+  }
+};
+document.querySelectorAll("[data-preset]").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    const p = PRESETS[btn.dataset.preset];
+    if (!p) return;
+    state.settings = Object.assign({}, state.settings, p);
+    renderFields();
+    updateHeroSummary();
+    try {
+      const st = await call("save_settings", p);
+      state.settings = st.settings || state.settings;
+      document.getElementById("btnRestore").disabled = !st.has_backup;
+      toast(state.lang === "ru" ? "Профиль применён и сохранён" : "Preset applied and saved");
+    } catch (e) { toast(String(e)); }
+  });
+});
+
 document.getElementById("btnSave").onclick = async () => {
   try {
     const st = await call("save_settings", collectSettings());

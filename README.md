@@ -6,7 +6,7 @@ High-performance Windows D3D12 compatibility layer and **native Rust WebView2 la
 
 > **Disclaimer:** This repository contains **NO game files**, **NO copyrighted assets**, **NO saves**, and **NO proprietary third-party DLLs**. Users must supply their own legally obtained files.
 
-## Install v1.7.0 · Windows x64 / Radeon RDNA 2
+## Install v1.7.1 · Windows x64 / Radeon RDNA 2
 
 Choose whichever option you prefer:
 
@@ -16,7 +16,7 @@ Choose whichever option you prefer:
 3. On first repair / launch, VICE8 automatically downloads the runner (`vice8.exe`), scripts, and runtime DLLs into `%LOCALAPPDATA%\VICE8`, and warms shaders before launching the game.
 
 ### Option B — Portable archive (`VICE8-v1.6.0-win64-rdna2.zip`)
-1. Download [VICE8-v1.7.0-win64-rdna2.zip](https://github.com/oloStar1337/vice8/releases/download/v1.7.0/VICE8-v1.7.0-win64-rdna2.zip). Extract into a **new writable folder** outside the source tree. Keep the `dev` and `vice8` folders together. Back up saves before migrating.
+1. Download [VICE8-v1.7.1-win64-rdna2.zip](https://github.com/oloStar1337/vice8/releases/download/v1.7.1/VICE8-v1.7.1-win64-rdna2.zip). Extract into a **new writable folder** outside the source tree. Keep the `dev` and `vice8` folders together. Back up saves before migrating.
 2. Double-click **`START VICE8.cmd`** (creates a `VICE8 Launcher` Desktop shortcut and opens the welcome screen).
 3. Select your game folder (`game_scarlett_master.exe`). If any DLLs are missing, the **Diagnostics** tab opens automatically; the first **PLAY** click automatically runs mandatory shader pre-warm before launching the game.
 4. Press **F9** for detailed telemetry, again for a compact strip and again to hide it. Base FPS excludes generated frames. FG~ marks an estimate. The compact strip shows 1% and 0.1% lows and the longest frame in the last minute once 100 frames have accumulated.
