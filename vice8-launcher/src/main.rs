@@ -21,6 +21,38 @@ const REPO_SLUG: &str = "oloStar1337/vice8";
 
 const INDEX_HTML: &str = include_str!("../ui/index.html");
 const APP_ICON_RGBA: &[u8] = include_bytes!("../assets/icon_64.rgba");
+const WEBVIEW2_LOADER_DLL: &[u8] = include_bytes!("../assets/WebView2Loader.dll");
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn LoadLibraryW(lp_lib_file_name: *const u16) -> *mut core::ffi::c_void;
+}
+
+fn ensure_webview2_loader() {
+    let Some(local) = std::env::var_os("LOCALAPPDATA") else {
+        return;
+    };
+    let dir = PathBuf::from(local).join("VICE8");
+    let _ = fs::create_dir_all(&dir);
+    let dll_path = dir.join("WebView2Loader.dll");
+    let needs_write = fs::metadata(&dll_path)
+        .map(|m| m.len() != WEBVIEW2_LOADER_DLL.len() as u64)
+        .unwrap_or(true);
+    if needs_write {
+        let _ = fs::write(&dll_path, WEBVIEW2_LOADER_DLL);
+    }
+    if dll_path.is_file() {
+        use std::os::windows::ffi::OsStrExt;
+        let wide: Vec<u16> = dll_path
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        unsafe {
+            let _ = LoadLibraryW(wide.as_ptr());
+        }
+    }
+}
 
 #[derive(Debug)]
 enum UserEvent {
@@ -71,6 +103,9 @@ impl Paths {
             exe_dir.clone()
         } else if exe_dir.parent().is_some_and(|p| p.join("dev").is_dir()) {
             exe_dir.parent().unwrap().to_path_buf()
+        } else if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            // Standalone single-file VICE8.exe: keep runtime/config in %LOCALAPPDATA%\VICE8
+            PathBuf::from(local).join("VICE8")
         } else {
             exe_dir.clone()
         };
@@ -368,7 +403,9 @@ fn get_state_json(p: &Paths) -> Value {
         .parent()
         .map(|d| d.to_string_lossy().to_string())
         .unwrap_or_default();
-    let runtime_ok = p.vice8.join("bin/D3D12/D3D12Core.dll").is_file()
+    let runtime_ok = p.vice8.join("bin/vice8.exe").is_file()
+        && p.dev.join("setup.ps1").is_file()
+        && p.vice8.join("bin/D3D12/D3D12Core.dll").is_file()
         && p.vice8.join("bin/SDL3.dll").is_file()
         && p.vice8.join("bin/fsr/amd_fidelityfx_loader_dx12.dll").is_file();
     let shaders_warmed =
@@ -565,7 +602,77 @@ fn runtime_report(p:&Paths)->Result<Value,String>{
     let text=run_ps(&format!("& '{file}' -ReportOnly"))?;
     serde_json::from_str(&text).map_err(|e|format!("Runtime check: {e}"))
 }
+fn bootstrap_runner_if_needed(p: &Paths) -> Result<bool, String> {
+    if p.vice8.join("bin/vice8.exe").is_file()
+        && p.dev.join("setup.ps1").is_file()
+        && p.launch_ps1.is_file()
+    {
+        return Ok(false);
+    }
+    let root_s = p._root.to_string_lossy().replace('\'', "''");
+    let pid = std::process::id();
+    let script = format!(
+        "$ErrorActionPreference='Stop'; \
+         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
+         $root='{root_s}'; \
+         New-Item -ItemType Directory -Force -Path $root | Out-Null; \
+         $r=Invoke-RestMethod -Uri 'https://api.github.com/repos/{REPO_SLUG}/releases/latest' -Headers @{{'User-Agent'='VICE8-Launcher'}} -TimeoutSec 15; \
+         $zipAsset=$r.assets | Where-Object {{ $_.name -match '\\.zip$' }} | Select-Object -First 1; \
+         if (-not $zipAsset) {{ throw 'No portable ZIP asset found in latest GitHub release.' }}; \
+         $url=[string]$zipAsset.browser_download_url; \
+         $tmp=Join-Path $env:TEMP ('vice8-boot-{pid}-' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
+         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
+         try {{ \
+           $zip=Join-Path $tmp 'release.zip'; \
+           & \"$env:SystemRoot\\System32\\curl.exe\" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 240 --output $zip $url; \
+           if ($LASTEXITCODE) {{ throw 'Failed to download VICE8 runner archive from GitHub.' }}; \
+           $ex=Join-Path $tmp 'ex'; \
+           Expand-Archive -LiteralPath $zip -DestinationPath $ex -Force; \
+           $srcDev=Join-Path $ex 'dev'; \
+           $dstDev=Join-Path $root 'dev'; \
+           if (Test-Path -LiteralPath $srcDev) {{ \
+             New-Item -ItemType Directory -Force -Path $dstDev | Out-Null; \
+             Get-ChildItem -LiteralPath $srcDev -Recurse | ForEach-Object {{ \
+               $rel=$_.FullName.Substring($srcDev.Length).TrimStart('\\','/'); \
+               $dst=Join-Path $dstDev $rel; \
+               if ($_.PSIsContainer) {{ New-Item -ItemType Directory -Force -Path $dst | Out-Null }} \
+               elseif ($rel -ieq 'dev-options-4.7.ini' -and (Test-Path -LiteralPath $dst)) {{ }} \
+               else {{ \
+                 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dst) | Out-Null; \
+                 Copy-Item -LiteralPath $_.FullName -Destination $dst -Force \
+               }} \
+             }} \
+           }}; \
+           $srcBin=Join-Path $ex 'vice8\\bin\\vice8.exe'; \
+           if (Test-Path -LiteralPath $srcBin) {{ \
+             $dstBinDir=Join-Path $root 'vice8\\bin'; \
+             New-Item -ItemType Directory -Force -Path $dstBinDir | Out-Null; \
+             Copy-Item -LiteralPath $srcBin -Destination (Join-Path $dstBinDir 'vice8.exe') -Force \
+           }}; \
+           $srcBuild=Join-Path $ex 'vice8\\BUILD.txt'; \
+           if (Test-Path -LiteralPath $srcBuild) {{ \
+             $dstV8=Join-Path $root 'vice8'; \
+             New-Item -ItemType Directory -Force -Path $dstV8 | Out-Null; \
+             Copy-Item -LiteralPath $srcBuild -Destination (Join-Path $dstV8 'BUILD.txt') -Force \
+           }}; \
+           foreach ($doc in @('README.md','CHANGELOG.md','LICENSE')) {{ \
+             $sd=Join-Path $ex $doc; \
+             if (Test-Path -LiteralPath $sd) {{ Copy-Item -LiteralPath $sd -Destination (Join-Path $root $doc) -Force }} \
+           }}; \
+           'OK' \
+         }} finally {{ \
+           Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue \
+         }}"
+    );
+    let _ = run_ps(&script)?;
+    if !p.vice8.join("bin/vice8.exe").is_file() || !p.dev.join("setup.ps1").is_file() {
+        return Err("Runner bootstrap completed but vice8.exe or setup.ps1 is missing.".into());
+    }
+    Ok(true)
+}
+
 fn ensure_runtime(p:&Paths)->Result<(),String>{
+    bootstrap_runner_if_needed(p)?;
     let info=runtime_report(p)?;
     if let Some(bad)=info["invalid"].as_array().filter(|a|!a.is_empty()){
         return Err(format!("SHA-256 mismatch. Existing files preserved: {bad:?}"))
@@ -641,15 +748,29 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
     let used_vram = vram["used"].as_u64().unwrap_or(0);
     let free_vram = total_vram.saturating_sub(used_vram);
 
-    let report=runtime_report(p).unwrap_or_else(|e|json!({"error":e}));
-    let list=|key:&str|report[key].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
-    let (missing,bad,vc)=(list("missing"),list("invalid"),list("vc"));
-    let runtime_ok=report["total"]==6 && missing.is_empty() && bad.is_empty() && vc.is_empty();
-    let mut issues=Vec::new();
-    if let Some(e)=report["error"].as_str(){issues.push(e.to_string())}
-    if !missing.is_empty(){issues.push(format!("Missing: {missing}"))}
-    if !bad.is_empty(){issues.push(format!("SHA-256 mismatch: {bad}"))}
-    if !vc.is_empty(){issues.push(format!("Install Visual C++ x64: {vc}"))}
+    let has_runner_files = p.dev.join("setup.ps1").is_file() && p.vice8.join("bin/vice8.exe").is_file();
+    let (runtime_ok, runtime_msg) = if !has_runner_files {
+        (
+            false,
+            "VICE8 runner & runtime DLLs will be downloaded on repair / first launch".to_string(),
+        )
+    } else {
+        let report=runtime_report(p).unwrap_or_else(|e|json!({"error":e}));
+        let list=|key:&str|report[key].as_array().into_iter().flatten().filter_map(Value::as_str).collect::<Vec<_>>().join(", ");
+        let (missing,bad,vc)=(list("missing"),list("invalid"),list("vc"));
+        let ok=report["total"]==6 && missing.is_empty() && bad.is_empty() && vc.is_empty();
+        let mut issues=Vec::new();
+        if let Some(e)=report["error"].as_str(){issues.push(e.to_string())}
+        if !missing.is_empty(){issues.push(format!("Missing: {missing}"))}
+        if !bad.is_empty(){issues.push(format!("SHA-256 mismatch: {bad}"))}
+        if !vc.is_empty(){issues.push(format!("Install Visual C++ x64: {vc}"))}
+        let msg = if ok {
+            "6/6 SHA-256 · D3D12 · SDL3 · FSR · VC++".to_string()
+        } else {
+            issues.join(" · ")
+        };
+        (ok, msg)
+    };
     let cpu=sys["cpu"].as_str().unwrap_or("Unknown");
     let cores=sys["cores"].as_u64().unwrap_or(0);
     let threads=sys["threads"].as_u64().unwrap_or(0);
@@ -666,7 +787,7 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
         {
             "id":"cpu","ok":threads>0,"val":format!("{cpu} · {cores}C / {threads}T")
         },
-        {"id":"runtime","ok":runtime_ok,"val":if runtime_ok {"6/6 SHA-256 · D3D12 · SDL3 · FSR · VC++".to_string()}else{issues.join(" · ")}},
+        {"id":"runtime","ok":runtime_ok,"val":runtime_msg},
         {
             "id": "gpu",
             "ok": total_vram >= 7600 && free_vram > 1500,
@@ -1550,6 +1671,7 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
         return Err("Runner is already running.".to_string());
     }
     let theme = fs::read_to_string(&p.theme_file).unwrap_or_else(|_| "vice".to_string());
+    bootstrap_runner_if_needed(p)?;
     if !p.launch_ps1.is_file() || !p.vice8.join("bin/vice8.exe").is_file() {
         return Err("Missing VICE8 runner or launch script.".into());
     }
@@ -1827,6 +1949,7 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
 }
 
 fn main() {
+    ensure_webview2_loader();
     let paths = Arc::new(Paths::detect());
 
     if std::env::args().any(|a| a == "--repair-runtime") {

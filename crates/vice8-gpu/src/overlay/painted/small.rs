@@ -50,7 +50,7 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     group(&mut parts, "RAM", format!("{:.1} GB", s.ram), t.text);
     const GROUPS: [&str; 8] = ["FG", "FG~", "1%", "0.1%", "MAX", "GPU", "VRAM", "RAM"];
     let size = 13.0;
-    let pad_l = 15.0;
+    let pad_l = 12.0;
     let pad_r = 12.0;
     let gaps: Vec<f32> = parts
         .iter()
@@ -70,13 +70,13 @@ pub(super) fn paint(s: &Snapshot, height: u32) -> Canvas {
     let mut c = Canvas::new((1350.0 * k).ceil() as u32, h);
     c.k = k;
     c.face = super::canvas::Face::Ui;
-    let y_top = (15.0 - size * 0.66) * k;
+    let y_top = (15.0 - size * 0.74) * k;
     let mut x = pad_l;
-    // Bold VI badge + subtle divider.
-    x += c.text(x * k, y_top, size * k, 800, t.accent, 1.0, Align::Left, "VI") / k;
-    x += 7.0;
+    // Bold VI badge + subtle divider (Bahnschrift >=600 draws 1.18x taller & lowered +0.08*size).
+    x += c.text(x * k, y_top - 1.2 * k, size * k, 800, t.accent, 1.0, Align::Left, "VI") / k;
+    x += 9.0;
     x += c.text(x * k, y_top, size * k, 400, t.label, 0.45, Align::Left, "|") / k;
-    x += 8.0;
+    x += 9.0;
     for (i, (text, figure, colour)) in parts.iter().enumerate() {
         x += gaps[i];
         // (Below 600 the canvas draws in its own face, not the menu's narrow figures.)

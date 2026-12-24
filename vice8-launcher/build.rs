@@ -3,7 +3,12 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn find_tool(name: &str) -> PathBuf {
-    env::var_os("LLVM_BIN").map(PathBuf::from).map(|p|p.join(name)).unwrap_or_else(||PathBuf::from(name))
+    let local = PathBuf::from(r"d:\Games\Grand Theft Auto VI\dev\toolchain\llvm\bin").join(name);
+    if local.is_file() {
+        local
+    } else {
+        PathBuf::from(name)
+    }
 }
 
 fn main() {
@@ -40,4 +45,9 @@ fn main() {
     assert!(status.success(), "llvm-cvtres.exe failed with status: {status}");
 
     println!("cargo:rustc-link-arg={}", obj_file.display());
+    // Delay-load WebView2Loader.dll on MSVC so standalone single-file VICE8.exe can extract and load it at startup.
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg=/DELAYLOAD:WebView2Loader.dll");
+        println!("cargo:rustc-link-lib=delayimp");
+    }
 }

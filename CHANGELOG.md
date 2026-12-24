@@ -3,6 +3,14 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.6.0] - 2026-12-24
+
+- **Standalone Single-File `VICE8.exe`**: You can now download and run a single `VICE8.exe` (~2.2 MB) with no extra DLLs or archives required.
+  - Embeds and delay-loads `WebView2Loader.dll` (`/DELAYLOAD:WebView2Loader.dll` + `delayimp.lib`), extracting and loading it into `%LOCALAPPDATA%\VICE8\WebView2Loader.dll` at startup.
+  - When run outside a portable `dev`+`vice8` folder, uses `%LOCALAPPDATA%\VICE8` as its workspace and automatically bootstraps `vice8.exe` and `dev\` scripts from the latest GitHub release on first repair or launch (preserving existing saves, mods, `game-dir.txt`, and `dev-options-4.7.ini`).
+  - Both **`VICE8.exe`** (single-file) and **`VICE8-v1.6.0-win64-rdna2.zip`** (portable) are published together on every release.
+- **F9 Small Capsule Centering Fix**: Mathematically centered both the `VI` badge (`midY = 22.5`) and the entire telemetry text row (`y_top = (15.0 - size * 0.74) * k`) with symmetric spacing around `|`.
+
 ## [1.5.1] - 2026-12-24
 
 - **First-Run Welcome Gate**: When the game folder is not yet configured, the launcher opens directly into a clean full-window **Welcome to VICE8** screen (`RU`/`EN`) instead of showing the full launcher behind it. After picking `game_scarlett_master.exe`, if any runtime DLLs are missing, the launcher automatically opens the **Diagnostics** tab to download them.
