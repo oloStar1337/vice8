@@ -854,6 +854,8 @@
         <div class="pill-group">
           <button class="btn" id="btnPickGameDiag" data-i18n="pick_game_short">Папка игры</button>
           <button class="btn" id="btnRepair" data-i18n="repair">Докачать DLL</button>
+          <button class="btn" id="btnLargePages" data-i18n="btn_lp">Large Pages (Admin)</button>
+          <button class="btn" id="btnFixPagefile" data-i18n="btn_pf">Файл подкачки (Admin)</button>
           <button class="btn" id="btnExportLogs" data-i18n="export_logs">Экспорт логов (.zip)</button>
           <button class="btn" id="btnRecheck" data-i18n="recheck">Обновить проверку</button>
         </div>
@@ -1076,7 +1078,8 @@ const I18N = {
     free: "Свободно", used: "Занято", headroom: "Запас", need: "Не хватает", unit: "МиБ",
     up_to_date: "Актуально", checking: "Проверка GitHub…", upd_avail: "Доступна", no_net: "Нет связи с GitHub",
     adv: ["Авто · предупреждения", "Всегда показывать", "Тихо · только отчёт", "Выключен"],
-    diag_names: { cpu:"Процессор",runtime:"Библиотеки", gpu: "Видеокарта и VRAM", ram: "ОЗУ и файл подкачки", cache: "Кэш шейдеров и пайплайнов", disk: "Свободное место на диске", rdna2: "Безопасный профиль RDNA 2", game: "Файлы игры" },
+    diag_names: { cpu:"Процессор",runtime:"Библиотеки", gpu: "Видеокарта и VRAM", rebar: "Resizable BAR / SAM", ram: "ОЗУ и файл подкачки", vbs: "VBS / Memory Integrity", large_pages: "Страницы 2 МБ (Large Pages)", cache: "Кэш шейдеров и пайплайнов", disk: "Свободное место на диске", rdna2: "Безопасный профиль RDNA 2", game: "Файлы игры" },
+    btn_lp: "Large Pages (Admin)", btn_pf: "Файл подкачки (Admin)",
     mods_title: "Моды", mods_note: "Автозагрузка .asi и .dll из папки vice8\\mods\\", mods_enable: "Включить моды",
     mods_empty: "В папке vice8\\mods\\ пока нет модов. Положите сюда файлы .asi или .dll или откройте «Браузер модов».",
     mods_tab_installed: "Установленные", mods_tab_browser: "Браузер модов",
@@ -1140,7 +1143,8 @@ const I18N = {
     free: "Free", used: "Used", headroom: "Headroom", need: "Need", unit: "MiB",
     up_to_date: "Up to date", checking: "Checking GitHub…", upd_avail: "Update:", no_net: "GitHub unreachable",
     adv: ["Auto · warnings only", "Always show", "Silent · report only", "Off"],
-    diag_names: { cpu:"CPU",runtime:"Runtime libraries", gpu: "GPU & VRAM", ram: "RAM & Pagefile", cache: "Shader & Pipeline Cache", disk: "Disk Space", rdna2: "RDNA 2 Safety Profile", game: "Game Files" },
+    diag_names: { cpu:"CPU",runtime:"Runtime libraries", gpu: "GPU & VRAM", rebar: "Resizable BAR / SAM", ram: "RAM & Pagefile", vbs: "VBS / Memory Integrity", large_pages: "2 MB Large Pages", cache: "Shader & Pipeline Cache", disk: "Disk Space", rdna2: "RDNA 2 Safety Profile", game: "Game Files" },
+    btn_lp: "Large Pages (Admin)", btn_pf: "Pagefile (Admin)",
     mods_title: "Mods", mods_note: "Auto-load .asi and .dll plugins from vice8\\mods\\", mods_enable: "Enable mods",
     mods_empty: "No mods found in vice8\\mods\\ yet. Drop .asi or .dll files there or open the Mod Browser.",
     mods_tab_installed: "Installed", mods_tab_browser: "Mod Browser",
@@ -1183,6 +1187,8 @@ const FIELD_DEFS = [
   ["dstorage_yield_ms", "DirectStorage, мс", "DirectStorage, ms", ["0","4","8"], "system"],
   ["alias_tiled", "Тайловый пул памяти", "Tiled Alias Pool", ["on","off"], "system"],
   ["even_pacing", "Ровный вывод кадров", "Even Frame Pacing", ["on","off"], "system"],
+  ["not_zeroed", "Быстрые GPU-хипы (Not-Zeroed)", "Fast GPU Heaps (Not-Zeroed)", ["on","off"], "system"],
+  ["large_pages", "Страницы 2 МБ (Large Pages)", "2 MB Large Pages", ["off","on"], "system"],
 ];
 const VAL_MAP = {
   ru: {"off":"Выкл.","on":"Вкл.","default":"По умолчанию","3.1.6":"FSR 3.1.6 (RDNA 2 · чище на проводах)","4.1.2":"FSR 4.1.2","native":"Нативное","quality":"Качество","balanced":"Баланс","performance":"Производительность","1 level down":"На уровень ниже","2 levels down":"На два уровня ниже","tlasonly":"Только TLAS","all":"Все структуры","demand":"По запросу","above":"Выше обычного","normal":"Обычный","highest":"Максимальный","mini":"Компактный","large":"Полный"},
@@ -1933,11 +1939,16 @@ document.querySelectorAll("[data-preset]").forEach(btn => {
   btn.addEventListener("click", async () => {
     const p = PRESETS[btn.dataset.preset];
     if (!p) return;
-    state.settings = Object.assign({}, state.settings, p);
+    const patch = Object.assign({}, p);
+    // Preserve user's manual VRAM budget if already set
+    if (state.settings.card_budget && state.settings.card_budget !== "default") {
+      delete patch.card_budget;
+    }
+    state.settings = Object.assign({}, state.settings, patch);
     renderFields();
     updateHeroSummary();
     try {
-      const st = await call("save_settings", p);
+      const st = await call("save_settings", patch);
       state.settings = st.settings || state.settings;
       document.getElementById("btnRestore").disabled = !st.has_backup;
       toast(state.lang === "ru" ? "Профиль применён и сохранён" : "Preset applied and saved");
@@ -2144,6 +2155,32 @@ document.getElementById("btnExportLogs").onclick = async () => {
     btn.disabled = false;
   }
 };
+document.getElementById("btnLargePages")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btnLargePages");
+  btn.disabled = true;
+  try {
+    await call("enable_large_pages");
+    toast(state.lang === "ru" ? "Large Pages включены — перезайдите в Windows" : "Large Pages enabled — sign out and back in");
+    loadDiag();
+  } catch (e) {
+    toast(String(e));
+  } finally {
+    btn.disabled = false;
+  }
+});
+document.getElementById("btnFixPagefile")?.addEventListener("click", async () => {
+  const btn = document.getElementById("btnFixPagefile");
+  btn.disabled = true;
+  try {
+    await call("fix_pagefile");
+    toast(state.lang === "ru" ? "Файл подкачки настроен (16–32 ГБ) — перезагрузите ПК" : "Pagefile set (16–32 GB) — reboot PC");
+    loadDiag();
+  } catch (e) {
+    toast(String(e));
+  } finally {
+    btn.disabled = false;
+  }
+});
 
 document.getElementById("btnRepair").onclick=()=>prepare("repair_runtime");
 document.getElementById("btnPlay").onclick=()=>prepare("launch_game",{

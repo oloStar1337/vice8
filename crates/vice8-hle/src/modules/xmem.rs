@@ -11,14 +11,14 @@ use std::alloc::{Layout, alloc, dealloc};
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 
 use windows_sys::Win32::Foundation::{
     CloseHandle, ERROR_COMMITMENT_LIMIT, HANDLE, INVALID_HANDLE_VALUE,
 };
 use windows_sys::Win32::System::Memory::{
     CreateFileMappingW, MEM_ADDRESS_REQUIREMENTS, MEM_COMMIT, MEM_EXTENDED_PARAMETER,
-    MEM_PRESERVE_PLACEHOLDER, MEM_RELEASE, MEM_REPLACE_PLACEHOLDER, MEM_RESERVE,
+    MEM_LARGE_PAGES, MEM_PRESERVE_PLACEHOLDER, MEM_RELEASE, MEM_REPLACE_PLACEHOLDER, MEM_RESERVE,
     MEM_RESERVE_PLACEHOLDER, MEMORY_BASIC_INFORMATION, MEMORY_MAPPED_VIEW_ADDRESS, MapViewOfFile3,
     MemExtendedParameterAddressRequirements, PAGE_NOACCESS, PAGE_READWRITE, SEC_COMMIT,
     SEC_RESERVE, UnmapViewOfFile2, VirtualAlloc, VirtualAlloc2, VirtualFree, VirtualQueryEx,
@@ -33,6 +33,28 @@ use windows_sys::core::BOOL;
 use crate::{HleModule, hle_export};
 
 const MIB: usize = 1 << 20;
+
+fn large_pages_enabled() -> bool {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    *ENABLED.get_or_init(|| {
+        matches!(
+            std::env::var("VICE8_LARGE_PAGES")
+                .ok()
+                .map(|s| s.trim().to_ascii_lowercase())
+                .as_deref(),
+            Some("1" | "on" | "true" | "yes")
+        )
+    })
+}
+
+fn eligible_for_large_pages(size: usize, kind: u32) -> bool {
+    let two_mb = 2 * MIB;
+    size >= two_mb
+        && size.is_multiple_of(two_mb)
+        && (kind & MEM_COMMIT) != 0
+        && (kind & MEM_WRITE_WATCH) == 0
+        && (kind & MEM_RESERVE_PLACEHOLDER) == 0
+}
 
 /// Standard memory the title has handed to the system.
 static TRANSFERRED: AtomicUsize = AtomicUsize::new(0);
@@ -196,21 +218,42 @@ pub extern "system" fn XMemVirtualAlloc(
     }
     // SAFETY: the title's own arguments, cleaned of console bits; the
     // parameter points at `requirements`, which outlives the call.
-    let mut at = unsafe {
-        VirtualAlloc2(
-            GetCurrentProcess(),
-            base,
-            size,
-            kind,
-            protect,
-            if constrained {
-                &mut parameter
-            } else {
-                std::ptr::null_mut()
-            },
-            constrained.into(),
-        )
+    let mut at = if large_pages_enabled() && eligible_for_large_pages(size, kind) {
+        unsafe {
+            VirtualAlloc2(
+                GetCurrentProcess(),
+                base,
+                size,
+                kind | MEM_LARGE_PAGES,
+                protect,
+                if constrained {
+                    &mut parameter
+                } else {
+                    std::ptr::null_mut()
+                },
+                constrained.into(),
+            )
+        }
+    } else {
+        std::ptr::null_mut()
     };
+    if at.is_null() {
+        at = unsafe {
+            VirtualAlloc2(
+                GetCurrentProcess(),
+                base,
+                size,
+                kind,
+                protect,
+                if constrained {
+                    &mut parameter
+                } else {
+                    std::ptr::null_mut()
+                },
+                constrained.into(),
+            )
+        };
+    }
     if at.is_null() && constrained && flags & ADDRESS_32BIT != 0 && release_low4g_cushion() {
         // SAFETY: same arguments, retrying into the freshly freed low-4GiB cushion.
         at = unsafe {
@@ -1759,5 +1802,18 @@ mod placeholder_tests {
         assert!(!known.ends(4 * PAGE) && !known.ends(5 * PAGE) && !known.ends(7 * PAGE));
         known.one(6 * PAGE, PAGE);
         assert!(known.starts(6 * PAGE) && known.ends(6 * PAGE) && known.ends(7 * PAGE));
+    }
+
+    #[test]
+    fn test_large_pages_eligibility() {
+        assert!(eligible_for_large_pages(4 * MIB, MEM_RESERVE | MEM_COMMIT));
+        assert!(!eligible_for_large_pages(MIB, MEM_RESERVE | MEM_COMMIT));
+        assert!(!eligible_for_large_pages(3 * MIB, MEM_RESERVE | MEM_COMMIT));
+        assert!(!eligible_for_large_pages(4 * MIB, MEM_RESERVE));
+        assert!(!eligible_for_large_pages(4 * MIB, MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH));
+        assert!(!eligible_for_large_pages(
+            4 * MIB,
+            MEM_RESERVE | MEM_COMMIT | MEM_RESERVE_PLACEHOLDER
+        ));
     }
 }

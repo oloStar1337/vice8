@@ -50,7 +50,7 @@
 
 use std::collections::BTreeMap;
 use std::ffi::c_void;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 use windows::Win32::Graphics::Direct3D12::*;
@@ -68,6 +68,26 @@ const MOST: u64 = 32 << 20;
 const OVER_BUDGET_SPARE_SECS: u64 = 1;
 /// Shorter idle threshold (seconds) for empty spare heaps when VRAM exceeds target or is tight.
 const OVER_TARGET_SPARE_SECS: u64 = 5;
+
+fn parse_not_zeroed_env(val: Option<&str>) -> bool {
+    !matches!(
+        val.map(|s| s.trim().to_ascii_lowercase()).as_deref(),
+        Some("0" | "off" | "false" | "no")
+    )
+}
+
+/// Returns `D3D12_HEAP_FLAG_CREATE_NOT_ZEROED` unless `VICE8_NOT_ZEROED` is disabled (`0`/`off`/`false`).
+pub(crate) fn not_zeroed_flag() -> D3D12_HEAP_FLAGS {
+    static ENABLED: OnceLock<bool> = OnceLock::new();
+    let on = *ENABLED.get_or_init(|| {
+        parse_not_zeroed_env(std::env::var("VICE8_NOT_ZEROED").ok().as_deref())
+    });
+    if on {
+        D3D12_HEAP_FLAG_CREATE_NOT_ZEROED
+    } else {
+        D3D12_HEAP_FLAG_NONE
+    }
+}
 
 /// A heap's size for `kind`: [`Kind::Zeroed`]'s are smaller
 /// (`VICE8_ZEROED_HEAP_MB`, 4 to 64, 16 by default). On `<10 GiB` cards, card
@@ -298,7 +318,12 @@ fn take_mapped(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Hea
             Kind::Zeroed => D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_GPU_UPLOAD, ..Default::default() },
         },
         Alignment: 0,
-        Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
+        Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS
+            | if kind == Kind::Zeroed {
+                D3D12_HEAP_FLAG_NONE
+            } else {
+                not_zeroed_flag()
+            },
     };
     let mut heap: Option<ID3D12Heap> = None;
     // SAFETY: plain creation.
@@ -798,4 +823,68 @@ pub(crate) fn counts() -> [u64; 5] {
         heaps,
         COUNT[3].load(Ordering::Relaxed),
     ]
+}
+
+#[cfg(test)]
+mod not_zeroed_tests {
+    use super::*;
+
+    #[test]
+    fn test_not_zeroed_flag_logic() {
+        assert!(parse_not_zeroed_env(None));
+        assert!(parse_not_zeroed_env(Some("1")));
+        assert!(parse_not_zeroed_env(Some("on")));
+        assert!(!parse_not_zeroed_env(Some("0")));
+        assert!(!parse_not_zeroed_env(Some("off")));
+        assert!(!parse_not_zeroed_env(Some("FALSE")));
+    }
+
+    /// Real host GPU micro-benchmark for `dev\vice8-bench.ps1`.
+    #[test]
+    #[ignore]
+    fn bench_create_heap_not_zeroed() {
+        let Some(host) = crate::host::host() else {
+            println!("BENCH_HEAP skip=no_device");
+            return;
+        };
+        let props = D3D12_HEAP_PROPERTIES {
+            Type: D3D12_HEAP_TYPE_DEFAULT,
+            ..Default::default()
+        };
+        let run_pass = |extra: D3D12_HEAP_FLAGS| -> f64 {
+            let desc = D3D12_HEAP_DESC {
+                SizeInBytes: 32 << 20,
+                Properties: props,
+                Alignment: 0,
+                Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS | extra,
+            };
+            // Warmup 1 alloc
+            let mut w: Option<ID3D12Heap> = None;
+            unsafe {
+                let _ = host.device.CreateHeap(&desc, &mut w);
+            }
+            drop(w);
+            let t0 = std::time::Instant::now();
+            for _ in 0..16 {
+                let mut h: Option<ID3D12Heap> = None;
+                unsafe {
+                    host.device
+                        .CreateHeap(&desc, &mut h)
+                        .expect("CreateHeap bench");
+                }
+                drop(h);
+            }
+            t0.elapsed().as_secs_f64() * 1000.0
+        };
+        let zeroed_ms = run_pass(D3D12_HEAP_FLAG_NONE);
+        let not_zeroed_ms = run_pass(D3D12_HEAP_FLAG_CREATE_NOT_ZEROED);
+        let speedup = if not_zeroed_ms > 0.0 {
+            zeroed_ms / not_zeroed_ms
+        } else {
+            1.0
+        };
+        println!(
+            "BENCH_HEAP zeroed_ms={zeroed_ms:.3} not_zeroed_ms={not_zeroed_ms:.3} speedup={speedup:.2}"
+        );
+    }
 }

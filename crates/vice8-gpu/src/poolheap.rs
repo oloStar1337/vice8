@@ -799,7 +799,7 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
             SizeInBytes: top.next_multiple_of(alignment),
             Properties: D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() },
             Alignment: alignment,
-            Flags: flags[n],
+            Flags: flags[n] | crate::heaps::not_zeroed_flag(),
         };
         let mut heap: Option<ID3D12Heap> = None;
         // SAFETY: plain creation.

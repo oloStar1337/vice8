@@ -900,6 +900,37 @@ $pf = @(Get-CimInstance Win32_PageFileUsage)
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 $dimms = @(Get-CimInstance Win32_PhysicalMemory -ErrorAction SilentlyContinue).Count
 $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
+$rebar = $null
+try {
+  $gpuIds = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.PNPDeviceID -like 'PCI\*' } | ForEach-Object { $_.PNPDeviceID })
+  $memRanges = @(Get-CimInstance Win32_DeviceMemoryAddress -ErrorAction SilentlyContinue | Where-Object { $_.EndingAddress -gt $_.StartingAddress })
+  $maxMb = 0
+  if ($gpuIds.Count -gt 0 -and $memRanges.Count -gt 0) {
+    $alloc = @(Get-CimInstance Win32_AllocatedResource -ErrorAction SilentlyContinue)
+    foreach ($a in $alloc) {
+      if ($a.Dependent -match 'Win32_DeviceMemoryAddress\.StartingAddress="(\d+)"') {
+        $sa = [uint64]$Matches[1]
+        if ($gpuIds | Where-Object { $a.Antecedent -like "*$($_ -replace '\\','\\')*" }) {
+          $m = $memRanges | Where-Object { [uint64]$_.StartingAddress -eq $sa } | Select-Object -First 1
+          if ($m) {
+            $mb = ([uint64]$m.EndingAddress - [uint64]$m.StartingAddress + 1) / 1MB
+            if ($mb -gt $maxMb) { $maxMb = $mb }
+          }
+        }
+      }
+    }
+    if ($maxMb -gt 0) { $rebar = ($maxMb -ge 512) }
+  }
+} catch {}
+$vbsOn = $false
+try {
+  $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction SilentlyContinue
+  if ($dg -and $dg.VirtualizationBasedSecurityStatus -eq 2) { $vbsOn = $true }
+} catch {}
+$lpOk = $false
+try {
+  $lpOk = ((& whoami.exe /priv 2>$null) -match 'SeLockMemoryPrivilege').Count -gt 0
+} catch {}
 @{
   ram_gb = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
   ram_sticks = [int]$dimms
@@ -909,6 +940,9 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
   pf_mb = if($pf){[int]($pf | Measure-Object AllocatedBaseSize -Sum).Sum}else{0}
   pf_used_mb = if($pf){[int]($pf | Measure-Object CurrentUsage -Sum).Sum}else{0}
   d_free_gb = if($d){[math]::Round($d.Free / 1GB, 1)}else{0}
+  rebar_ok = $rebar
+  vbs_on = $vbsOn
+  large_pages_ok = $lpOk
 } | ConvertTo-Json -Compress
 "#;
     let sys: Value = run_ps(&sys_script.replace("__DRIVE__", &drive.to_string()))
@@ -980,6 +1014,9 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
         _ => "",
     };
     let ram_ok = sys_ok && ram_gb >= 15.5 && pf_mb > 0 && ram_sticks != 1;
+    let rebar_ok = sys["rebar_ok"].as_bool();
+    let vbs_on = sys["vbs_on"].as_bool().unwrap_or(false);
+    let lp_ok = sys["large_pages_ok"].as_bool().unwrap_or(false);
     let ready = game_ok;
     json!([
         {
@@ -992,9 +1029,28 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
             "val": if total_vram==0 {"RDNA 2 / VRAM counters unavailable".into()}else{format!("{gpu_name} · {free_vram} / {total_vram} MiB free")}
         },
         {
+            "id": "rebar",
+            "ok": rebar_ok.unwrap_or(true),
+            "val": match rebar_ok {
+                Some(true) => "Enabled (Above 4G + SAM/ReBAR active)".to_string(),
+                Some(false) => "Disabled — enable Above 4G + ReBAR in BIOS".to_string(),
+                None => "Unknown (WMI BAR unavailable)".to_string(),
+            }
+        },
+        {
             "id": "ram",
             "ok": ram_ok,
             "val": if sys_ok {format!("{ram_gb:.1} GiB RAM{ch_note} · Pagefile {pf_used}/{pf_mb} MiB used")} else {"Windows counters unavailable".to_string()}
+        },
+        {
+            "id": "vbs",
+            "ok": !vbs_on,
+            "val": if vbs_on { "Active — disabling can reduce D3D12 overhead".to_string() } else { "Off (optimal)".to_string() }
+        },
+        {
+            "id": "large_pages",
+            "ok": lp_ok,
+            "val": if lp_ok { "Granted (SeLockMemoryPrivilege)".to_string() } else { "Not granted (optional — click Large Pages button)".to_string() }
         },
         {
             "id": "cache",
@@ -1017,6 +1073,65 @@ $d = Get-PSDrive __DRIVE__ -ErrorAction SilentlyContinue
             "val": format!("game_scarlett_master.exe {}", if game_ok { "OK" } else { "missing" })
         }
     ])
+}
+
+fn enable_large_pages() -> Result<Value, String> {
+    let script = r#"
+$ErrorActionPreference='Stop'
+$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$tmp = Join-Path $env:TEMP ('vice8-lp-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$cfg = Join-Path $tmp 'sec.inf'
+$db  = Join-Path $tmp 'sec.sdb'
+$inner = @"
+`$ErrorActionPreference='Stop'
+secedit /export /cfg '$cfg' | Out-Null
+`$c = Get-Content -LiteralPath '$cfg' -Raw
+if (`$c -match '(?m)^SeLockMemoryPrivilege\s*=\s*(.*)$') {
+  `$cur = `$Matches[1].Trim()
+  if (`$cur -notlike '*$sid*') {
+    `$new = if (`$cur) { "`$cur,*$sid" } else { "*$sid" }
+    `$c = `$c -replace '(?m)^SeLockMemoryPrivilege\s*=.*$', "SeLockMemoryPrivilege = `$new"
+  }
+} else {
+  `$c = `$c -replace '(?m)^\[Privilege Rights\]\s*$', "[Privilege Rights]`r`nSeLockMemoryPrivilege = *$sid"
+}
+Set-Content -LiteralPath '$cfg' -Value `$c -Encoding Unicode
+secedit /configure /db '$db' /cfg '$cfg' /areas USER_RIGHTS | Out-Null
+Remove-Item -LiteralPath '$tmp' -Recurse -Force -ErrorAction SilentlyContinue
+"@
+$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
+$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$enc)
+if ($p.ExitCode -ne 0) { throw "UAC/secedit exited with code $($p.ExitCode)" }
+'OK'
+"#;
+    let _ = run_ps(script)?;
+    Ok(json!({ "ok": true, "relogin": true }))
+}
+
+fn fix_pagefile() -> Result<Value, String> {
+    let script = r#"
+$ErrorActionPreference='Stop'
+$inner = @'
+$ErrorActionPreference='Stop'
+$cs = Get-CimInstance Win32_ComputerSystem
+if ($cs.AutomaticManagedPagefile) {
+  Set-CimInstance -InputObject $cs -Property @{ AutomaticManagedPagefile = $false }
+}
+$pf = Get-CimInstance Win32_PageFileSetting -Filter "Name='C:\\pagefile.sys'" -ErrorAction SilentlyContinue
+if ($pf) {
+  Set-CimInstance -InputObject $pf -Property @{ InitialSize = 16384; MaximumSize = 32768 }
+} else {
+  New-CimInstance -ClassName Win32_PageFileSetting -Property @{ Name = 'C:\pagefile.sys'; InitialSize = 16384; MaximumSize = 32768 } | Out-Null
+}
+'@
+$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($inner))
+$p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand',$enc)
+if ($p.ExitCode -ne 0) { throw "UAC/pagefile exited with code $($p.ExitCode)" }
+'OK'
+"#;
+    let _ = run_ps(script)?;
+    Ok(json!({ "ok": true, "reboot": true }))
 }
 
 fn mods_globally_enabled(p: &Paths) -> bool {
@@ -2413,6 +2528,8 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         "close_vram_apps" => close_vram_apps_json(p, data),
         "get_runner_status" => Ok(get_runner_status_json(p)),
         "cancel_warmup" => cancel_warmup(),
+        "enable_large_pages" => enable_large_pages(),
+        "fix_pagefile" => fix_pagefile(),
         "export_logs_zip" => export_logs_zip(p),
         "launch_game" => spawn_session(p, false, data),
         "warm_shaders" => spawn_session(p, true, data),

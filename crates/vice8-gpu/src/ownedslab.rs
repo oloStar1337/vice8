@@ -320,7 +320,7 @@ fn make(shared: bool, heap_bytes: u64) -> Option<ID3D12Heap> {
         SizeInBytes: heap_bytes,
         Properties: properties(shared),
         Alignment: 0,
-        Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS,
+        Flags: D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS | crate::heaps::not_zeroed_flag(),
     };
     let mut heap: Option<ID3D12Heap> = None;
     // SAFETY: plain creation.
