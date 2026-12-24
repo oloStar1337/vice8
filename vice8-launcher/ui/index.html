@@ -928,6 +928,30 @@
   </div>
 </div>
 
+<!-- VRAM CLEANER MODAL -->
+<div class="modal-bg" id="vramModal">
+  <div class="modal" style="width:560px;max-width:92vw;">
+    <h3 data-i18n="vram_modal_title">Очистка видеопамяти (VRAM)</h3>
+    <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;margin-bottom:8px;">
+        <span id="vramModalGpu" style="color:var(--cyan);font-weight:700;">GPU</span>
+        <span id="vramModalSummary" style="color:#fff;font-weight:700;">—</span>
+      </div>
+      <div class="track" style="margin-top:0;"><div class="bar" id="vramModalBar" style="width:0%"></div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <button class="btn" id="vramSelectSafe" style="height:30px;padding:0 12px;font-size:11.5px;" data-i18n="vram_sel_safe">Выбрать безопасные</button>
+      <button class="btn" id="vramRefreshBtn" style="height:30px;padding:0 12px;font-size:11.5px;" data-i18n="vram_refresh">Обновить</button>
+    </div>
+    <div id="vramAppsList" style="max-height:280px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;margin-bottom:12px;"></div>
+    <div style="font-size:11px;color:var(--dim);margin-bottom:12px;" data-i18n="vram_hint">Системные процессы и запущенная игра скрыты и защищены от закрытия.</div>
+    <div class="modal-actions">
+      <button class="btn" id="vramCloseBtn" data-i18n="close">Закрыть</button>
+      <button class="btn btn-primary" id="vramReleaseBtn" disabled data-i18n="vram_release">Освободить VRAM</button>
+    </div>
+  </div>
+</div>
+
 <!-- First-run welcome screen -->
 <div class="welcome-overlay" id="welcomeOverlay">
   <div class="welcome-lang">
@@ -1015,6 +1039,10 @@ const I18N = {
     save_bak_ok: "Бэкап создан:", save_restored_ok: "Восстановлено (страховочный бэкап сохранён).",
     save_imported_ok: "Сохранение импортировано:", save_bak_deleted: "Бэкап удалён.",
     presets_lbl: "Профили:", preset_max: "Макс. FPS (8 ГБ)", preset_bal: "Баланс 8 ГБ (Реком.)", preset_qual: "Качество (12+ ГБ)",
+    vram_modal_title: "Очистка видеопамяти (VRAM)", vram_sel_safe: "Выбрать безопасные", vram_refresh: "Обновить",
+    vram_release: "Освободить VRAM", vram_hint: "Системные процессы и запущенная игра скрыты и защищены от закрытия.",
+    vram_empty: "Нет фоновых приложений с расходом VRAM ≥ 5 МиБ.", vram_safe_tag: "Реком.",
+    vram_loading: "Сканирую процессы GPU…", vram_freed_prefix: "Освобождено",
   },
   en: {
     nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry",
@@ -1063,6 +1091,10 @@ const I18N = {
     save_bak_ok: "Backup created:", save_restored_ok: "Restored (auto safety backup saved).",
     save_imported_ok: "Save imported:", save_bak_deleted: "Backup deleted.",
     presets_lbl: "Presets:", preset_max: "Max FPS (8 GB)", preset_bal: "Balanced 8 GB (Rec.)", preset_qual: "Quality (12+ GB)",
+    vram_modal_title: "VRAM Cleaner", vram_sel_safe: "Select safe", vram_refresh: "Refresh",
+    vram_release: "Free VRAM", vram_hint: "System processes and the running game are hidden and protected.",
+    vram_empty: "No background apps using ≥ 5 MiB VRAM.", vram_safe_tag: "Safe",
+    vram_loading: "Scanning GPU processes…", vram_freed_prefix: "Freed",
   }
 };
 
@@ -1733,8 +1765,82 @@ document.getElementById("winClose").onclick = () => call("win_close");
 document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => applyLang(b.dataset.lang, true));
 document.querySelectorAll("[data-theme-btn]").forEach(b => b.onclick = () => applyTheme(b.dataset.themeBtn, true));
 
-// Actions
-document.getElementById("btnClean").onclick = () => call("clean_vram").catch(e => toast(String(e)));
+// Actions — Built-in VRAM Cleaner Modal
+function updateVramReleaseBtn() {
+  const checked = document.querySelectorAll('#vramAppsList input[type="checkbox"]:checked').length;
+  const btn = document.getElementById("vramReleaseBtn");
+  if (btn) btn.disabled = checked === 0;
+}
+function renderVramModal(res) {
+  const t = I18N[state.lang];
+  const v = (res && res.vram) || lastVram || {};
+  if (v.total > 0) renderVram(v);
+  document.getElementById("vramModalGpu").textContent = v.gpu_short || "GPU";
+  const free = Math.max(0, (v.total || 0) - (v.used || 0));
+  document.getElementById("vramModalSummary").textContent = v.total > 0
+    ? `${v.used} / ${v.total} ${t.unit}  ·  ${t.free} ${free} ${t.unit}`
+    : "—";
+  const bar = document.getElementById("vramModalBar");
+  const pct = v.total > 0 ? Math.min(100, (v.used / v.total) * 100) : 0;
+  bar.style.width = `${pct.toFixed(1)}%`;
+  const apps = (res && Array.isArray(res.apps)) ? res.apps : [];
+  const box = document.getElementById("vramAppsList");
+  if (!apps.length) {
+    box.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:12.5px;">${t.vram_empty}</div>`;
+    updateVramReleaseBtn();
+    return;
+  }
+  box.innerHTML = apps.map(a => `
+    <label style="display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,0.035);border:1px solid var(--border);cursor:pointer;">
+      <input type="checkbox" data-vram-app="${escHtml(a.name)}" data-vram-safe="${a.safe ? "1" : "0"}" style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer;" />
+      <span style="flex:1;min-width:0;display:flex;align-items:center;gap:7px;overflow:hidden;">
+        <strong style="color:#fff;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(a.name)}</strong>
+        ${a.count > 1 ? `<span style="font-size:10.5px;color:var(--dim);">×${a.count}</span>` : ""}
+        ${a.safe ? `<span style="font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(56,228,198,0.14);color:var(--good);font-weight:700;">${t.vram_safe_tag}</span>` : ""}
+      </span>
+      <span style="font-size:12px;font-weight:700;color:#e2e8f6;background:rgba(255,255,255,0.06);padding:3px 8px;border-radius:7px;">${a.mb} ${t.unit}</span>
+    </label>`).join("");
+  box.querySelectorAll('input[type="checkbox"]').forEach(c => c.addEventListener("change", updateVramReleaseBtn));
+  updateVramReleaseBtn();
+}
+async function loadVramCleaner() {
+  const t = I18N[state.lang];
+  const box = document.getElementById("vramAppsList");
+  box.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);font-size:12.5px;">${t.vram_loading}</div>`;
+  document.getElementById("vramReleaseBtn").disabled = true;
+  try {
+    renderVramModal(await call("list_vram_apps"));
+  } catch (e) {
+    box.innerHTML = `<div style="padding:18px;text-align:center;color:var(--warn);font-size:12px;">${escHtml(String(e))}</div>`;
+  }
+}
+document.getElementById("btnClean").onclick = () => {
+  document.getElementById("vramModal").classList.add("open");
+  loadVramCleaner();
+};
+document.getElementById("vramCloseBtn").onclick = () => document.getElementById("vramModal").classList.remove("open");
+document.getElementById("vramRefreshBtn").onclick = loadVramCleaner;
+document.getElementById("vramSelectSafe").onclick = () => {
+  document.querySelectorAll('#vramAppsList input[type="checkbox"]').forEach(c => {
+    if (c.dataset.vramSafe === "1") c.checked = true;
+  });
+  updateVramReleaseBtn();
+};
+document.getElementById("vramReleaseBtn").onclick = async () => {
+  const names = Array.from(document.querySelectorAll('#vramAppsList input[type="checkbox"]:checked')).map(c => c.dataset.vramApp);
+  if (!names.length) return;
+  const btn = document.getElementById("vramReleaseBtn");
+  btn.disabled = true;
+  try {
+    const res = await call("close_vram_apps", { names });
+    const t = I18N[state.lang];
+    toast(`${t.vram_freed_prefix} ${res.freed_mb || 0} ${t.unit}`);
+    await loadVramCleaner();
+  } catch (e) {
+    toast(String(e));
+    updateVramReleaseBtn();
+  }
+};
 document.getElementById("btnRefreshVram").onclick = refreshVram;
 const PRESETS = {
   max_fps: {

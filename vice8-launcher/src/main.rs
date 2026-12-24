@@ -85,7 +85,6 @@ struct Paths {
     gpu_ps1: PathBuf,
     metrics_py: PathBuf,
     launch_ps1: PathBuf,
-    cleaner_ps1: PathBuf,
     prepare_log: PathBuf,
     drawn_pipelines: PathBuf,
     saves_dir: PathBuf,
@@ -124,7 +123,6 @@ impl Paths {
             gpu_ps1: launcher_dir.join("gpu.ps1"),
             metrics_py: launcher_dir.join("metrics.py"),
             launch_ps1: dev.join("launch-dev-4.7.ps1"),
-            cleaner_ps1: dev.join("vram-cleaner.ps1"),
             prepare_log: vice8.join("logs").join("prepare-shaders.log"),
             drawn_pipelines: vice8
                 .join("cache")
@@ -247,7 +245,7 @@ fn run_ps(script: &str) -> Result<String, String> {
 fn is_runner_busy() -> bool {
     let my_pid = std::process::id();
     let script = format!(
-        "if (Get-Process vice8,larp,game_scarlett_master -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} }}) {{ '1' }} else {{ '0' }}"
+        "if (Get-Process vice8,larp,game_scarlett_master -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne {my_pid} -and ($_.ProcessName -ne 'vice8' -or $_.Path -like '*\\bin\\vice8.exe') }}) {{ '1' }} else {{ '0' }}"
     );
     let out = Command::new("powershell.exe")
         .env_remove("PSModulePath")
@@ -648,10 +646,15 @@ fn runtime_report(p:&Paths)->Result<Value,String>{
     serde_json::from_str(&text).map_err(|e|format!("Runtime check: {e}"))
 }
 fn bootstrap_runner_if_needed(p: &Paths) -> Result<bool, String> {
-    if p.vice8.join("bin/vice8.exe").is_file()
+    let files_present = p.vice8.join("bin/vice8.exe").is_file()
         && p.dev.join("setup.ps1").is_file()
-        && p.launch_ps1.is_file()
-    {
+        && p.launch_ps1.is_file();
+    let is_standalone = std::env::var_os("LOCALAPPDATA")
+        .is_some_and(|l| p._root == PathBuf::from(l).join("VICE8"));
+    let version_matches = !is_standalone
+        || fs::read_to_string(p.vice8.join("BUILD.txt"))
+            .is_ok_and(|t| t.contains(CURRENT_VERSION));
+    if files_present && version_matches {
         return Ok(false);
     }
     let root_s = p._root.to_string_lossy().replace('\'', "''");
@@ -1749,11 +1752,23 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
             .env("VICE8_OVERLAY_THEME", theme.trim())
             .current_dir(&p.dev)
             .creation_flags(CREATE_NO_WINDOW);
-        let status = wcmd
-            .status()
+        let out = wcmd
+            .output()
             .map_err(|e| format!("shader pre-warm failed to start: {e}"))?;
-        if !status.success() {
-            return Err("Shader pre-warm failed. Run Pre-warm cache manually to inspect.".into());
+        if !out.status.success() {
+            let err_s = String::from_utf8_lossy(&out.stderr);
+            let out_s = String::from_utf8_lossy(&out.stdout);
+            let raw = if !err_s.trim().is_empty() {
+                err_s.trim()
+            } else {
+                out_s.trim()
+            };
+            let tail: String = raw.chars().take(220).collect();
+            return Err(if tail.is_empty() {
+                "Shader pre-warm failed. Run Pre-warm cache manually to inspect.".into()
+            } else {
+                format!("Shader pre-warm failed: {tail}")
+            });
         }
     }
     let mut cmd = Command::new("powershell.exe");
@@ -1830,6 +1845,128 @@ fn pick_game_dir(p: &Paths) -> Result<Value, String> {
     }))
 }
 
+fn list_vram_apps_json(p: &Paths) -> Result<Value, String> {
+    let my_pid = std::process::id();
+    let script = format!(
+        "$ErrorActionPreference='SilentlyContinue'; \
+         $myPid={my_pid}; \
+         $blocked=@('dwm','csrss','wininit','services','lsass','svchost','System','Idle','explorer','SearchHost','StartMenuExperienceHost','ShellExperienceHost','TextInputHost','vice8','vice8-launcher','larp','game_scarlett_master','msedgewebview2'); \
+         $safe=@('chrome','msedge','firefox','brave','opera','vivaldi','yandex','Obsidian','Telegram','Discord','Spotify','RadeonSoftware','steam','steamwebhelper','vlc','mpv','obs64','Signal','WhatsApp','Slack','ms-teams'); \
+         $procs=@{{}}; Get-Process | ForEach-Object {{ $procs[$_.Id]=$_ }}; \
+         $groups=@{{}}; \
+         Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory | ForEach-Object {{ \
+           if ($_.Name -match '^pid_(\\d+)_' -and $_.DedicatedUsage -gt 0) {{ \
+             $id=[int]$Matches[1]; \
+             if ($id -eq $myPid) {{ return }}; \
+             $pr=$procs[$id]; if (-not $pr) {{ return }}; \
+             $nm=$pr.ProcessName; \
+             if ($blocked -contains $nm) {{ return }}; \
+             if (-not $groups.ContainsKey($nm)) {{ $groups[$nm]=@{{ name=$nm; bytes=0.0; pids=@{{}} }} }}; \
+             $groups[$nm].bytes += [double]$_.DedicatedUsage; \
+             $groups[$nm].pids[$id]=$true \
+           }} \
+         }}; \
+         $apps=@($groups.Values | ForEach-Object {{ \
+           $mb=[int][math]::Round($_.bytes / 1MB); \
+           if ($mb -ge 5) {{ \
+             [pscustomobject]@{{ name=$_.name; mb=$mb; count=$_.pids.Count; safe=($safe -contains $_.name) }} \
+           }} \
+         }} | Sort-Object -Property mb -Descending); \
+         ConvertTo-Json -InputObject $apps -Compress -Depth 3"
+    );
+    let apps: Value = match run_ps(&script) {
+        Ok(out) => {
+            let trimmed = out.trim();
+            if trimmed.is_empty() || trimmed == "null" {
+                json!([])
+            } else {
+                let parsed: Value = serde_json::from_str(trimmed).unwrap_or_else(|_| json!([]));
+                if parsed.is_array() { parsed } else { json!([parsed]) }
+            }
+        }
+        Err(_) => json!([]),
+    };
+    Ok(json!({
+        "vram": get_vram_json(p),
+        "apps": apps,
+    }))
+}
+
+fn close_vram_apps_json(p: &Paths, data: &Value) -> Result<Value, String> {
+    if is_runner_busy() {
+        return Err("Close the game first.".to_string());
+    }
+    let protected = [
+        "dwm",
+        "csrss",
+        "wininit",
+        "services",
+        "lsass",
+        "svchost",
+        "system",
+        "idle",
+        "explorer",
+        "searchhost",
+        "startmenuexperiencehost",
+        "shellexperiencehost",
+        "textinputhost",
+        "vice8",
+        "vice8-launcher",
+        "larp",
+        "game_scarlett_master",
+        "msedgewebview2",
+    ];
+    let names: Vec<String> = data["names"]
+        .as_array()
+        .ok_or("No applications selected.")?
+        .iter()
+        .filter_map(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.contains('\'') && !protected.contains(&s.to_ascii_lowercase().as_str()))
+        .map(str::to_string)
+        .collect();
+    if names.is_empty() {
+        return Err("No eligible applications selected.".to_string());
+    }
+    let before = get_vram_json(p)["used"].as_u64().unwrap_or(0);
+    let my_pid = std::process::id();
+    let list_ps = names
+        .iter()
+        .map(|n| format!("'{n}'"))
+        .collect::<Vec<_>>()
+        .join(",");
+    let script = format!(
+        "$ErrorActionPreference='SilentlyContinue'; \
+         $myPid={my_pid}; $names=@({list_ps}); $closed=0; \
+         foreach ($n in $names) {{ \
+           $ps=@(Get-Process -Name $n -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne $myPid }}); \
+           foreach ($pr in $ps) {{ if ($pr.MainWindowHandle -ne 0) {{ [void]$pr.CloseMainWindow() }} }}; \
+         }}; \
+         Start-Sleep -Milliseconds 800; \
+         foreach ($n in $names) {{ \
+           $ps=@(Get-Process -Name $n -ErrorAction SilentlyContinue | Where-Object {{ $_.Id -ne $myPid }}); \
+           foreach ($pr in $ps) {{ \
+             try {{ Stop-Process -Id $pr.Id -Force -ErrorAction Stop; $closed++ }} catch {{}} \
+           }}; \
+           if ($ps.Count -eq 0) {{ $closed++ }} \
+         }}; \
+         Start-Sleep -Milliseconds 600; \
+         $closed"
+    );
+    let closed_count: u64 = run_ps(&script)
+        .ok()
+        .and_then(|s| s.trim().parse::<u64>().ok())
+        .unwrap_or(names.len() as u64);
+    let after = get_vram_json(p);
+    let after_mb = after["used"].as_u64().unwrap_or(0);
+    let freed_mb = before.saturating_sub(after_mb);
+    Ok(json!({
+        "closed": closed_count,
+        "freed_mb": freed_mb,
+        "vram": after,
+    }))
+}
+
 fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
     static WRITER: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = match cmd {
@@ -1846,7 +1983,8 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         | "toggle_mod"
         | "delete_mod"
         | "install_github_mod"
-        | "set_mods_enabled" => Some(
+        | "set_mods_enabled"
+        | "close_vram_apps" => Some(
             WRITER
                 .try_lock()
                 .map_err(|_| "Another operation is in progress.")?,
@@ -1924,21 +2062,8 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
             fs::write(&p.lang_file, l).map_err(|e| e.to_string())?;
             Ok(json!({ "lang": l }))
         }
-        "clean_vram" => {
-            Command::new("powershell.exe").env_remove("PSModulePath")
-                .args([
-                    "-NoProfile",
-                    "-STA",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    &p.cleaner_ps1.to_string_lossy(),
-                ])
-                .creation_flags(CREATE_NO_WINDOW)
-                .spawn()
-                .map_err(|e| format!("cleaner failed: {e}"))?;
-            Ok(json!({ "ok": true }))
-        }
+        "list_vram_apps" => list_vram_apps_json(p),
+        "close_vram_apps" => close_vram_apps_json(p, data),
         "launch_game" => spawn_session(p, false, data),
         "warm_shaders" => spawn_session(p, true, data),
         "open_folder" => {

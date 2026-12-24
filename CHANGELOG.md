@@ -3,6 +3,14 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.8.0] - 2026-12-24
+
+- **Built-in Native VRAM Cleaner**: Replaced the broken external `dev\vram-cleaner.ps1` WPF script with a sleek native `#vramModal` directly inside the launcher.
+  - Works on AMD, NVIDIA, and Intel GPUs without relying on `gpu.ps1` or external PowerShell windows.
+  - Live GPU/VRAM bar, per-app process grouping (`×N`), `Safe` / `Реком.` tags, one-click **Select safe**, protected system & running-game exclusion, and real-time freed MiB toast after closing.
+  - Removed obsolete `vram-cleaner.ps1` from the distribution.
+- **Standalone `VICE8.exe` Pre-Warm & Launch Fix**: Fixed `"Shader pre-warm failed"` / `"Another runner is active"` caused by `Get-Process vice8` in `launch-dev-4.7.ps1` matching the standalone `VICE8.exe` launcher process itself. Added `Get-ActiveRunnerProcs` filtering to `*\bin\vice8.exe`, automatic `%LOCALAPPDATA%\VICE8` runner/script refresh when upgrading standalone `VICE8.exe`, and real stderr/stdout error reporting if pre-warm ever fails.
+
 ## [1.7.1] - 2026-12-24
 
 - **Standalone `VICE8.exe` Fixes**:

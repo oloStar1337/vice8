@@ -22,8 +22,11 @@ $stableRoot = Join-Path (Split-Path -Parent $devRoot) 'vice8'
 if ($PrepareOnly -and !$ABThreads) { throw 'PrepareOnly requires ABThreads 8 or 6.' }
 if ($WarmAB -and (!$ABThreads -or $PrepareOnly)) { throw 'WarmAB requires ABThreads without PrepareOnly.' }
 if ($WarmMain -and (!$LauncherUI -or $ABThreads -or $Profile -ne 'current' -or $PickProfile)) { throw 'Invalid warmup mode.' }
+function Get-ActiveRunnerProcs {
+    @(Get-Process vice8 -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path -like '*\bin\vice8.exe' })
+}
 if ($ABThreads) {
-    if (Get-Process vice8,llama-server -ErrorAction SilentlyContinue) { throw 'Close the runner and local model before A/B.' }
+    if ((Get-ActiveRunnerProcs) -or (Get-Process llama-server -ErrorAction SilentlyContinue)) { throw 'Close the runner and local model before A/B.' }
     if ($PickProfile -or $SeriesX -or $CloseChrome -or $Intro) { throw 'A/B uses fixed settings.' }
     $SkipVramPrompt = $true
     $Profile = 'current'
@@ -63,8 +66,8 @@ $stagedExe = Join-Path $runnerBin 'vice8.exe'
 $larpNext = Join-Path $runnerBin 'vice8-next.exe'
 $profilesDir = Join-Path $devRoot 'profiles'
 
-# 1. Check for already running vice8.exe
-$existingLarp = Get-Process vice8 -ErrorAction SilentlyContinue
+# 1. Check for already running vice8.exe (ignore standalone VICE8.exe launcher)
+$existingLarp = Get-ActiveRunnerProcs
 if ($existingLarp) {
     throw "Another runner is active (PID: $($existingLarp.Id -join ', ')). Exit it normally before restarting."
 }
@@ -137,7 +140,7 @@ foreach ($line in Get-Content -LiteralPath $OptionsFile) {
 
 # Promote vice8-next.exe if staged while a prior session was running
 if ($LauncherUI -and !$ABThreads -and ((Test-Path $larpNext) -or !(Test-Path $larpExe))) { throw 'Check staged build before starting.' }
-if (!$ABThreads -and (Test-Path $larpNext) -and -not (Get-Process vice8 -ErrorAction SilentlyContinue)) {
+if (!$ABThreads -and (Test-Path $larpNext) -and -not (Get-ActiveRunnerProcs)) {
     Move-Item $larpNext $stagedExe -Force
     Copy-Item $stagedExe $larpExe -Force
     Write-Host "Promoted vice8-next.exe -> vice8.exe (runner-bin-4.7 & vice8\bin)" -ForegroundColor DarkGray
