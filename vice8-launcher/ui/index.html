@@ -1994,28 +1994,40 @@ document.getElementById("btnWarm").onclick=()=>prepare("warm_shaders");
 
 // Updater
 let releaseAssetUrl = "";
-document.getElementById("btnUpdate").onclick = async () => {
+async function checkUpdate(silent = false) {
   const el = document.getElementById("updState");
   const t = I18N[state.lang];
-  el.className = "upd-state"; el.textContent = t.checking;
+  if (!silent) {
+    el.className = "upd-state"; el.textContent = t.checking;
+  }
   try {
     const r = await call("check_update");
     if (!r.has_update) {
-      el.className = "upd-state ok"; el.textContent = `${t.up_to_date} · v${r.current}`;
+      if (!silent) {
+        el.className = "upd-state ok"; el.textContent = `${t.up_to_date} · v${r.current}`;
+      }
     } else {
       releaseUrl = r.url;
       releaseAssetUrl = r.asset_url || "";
       document.getElementById("updInstall").style.display = releaseAssetUrl ? "inline-flex" : "none";
       document.getElementById("updInstall").disabled = false;
       el.className = "upd-state new"; el.textContent = `${t.upd_avail} ${r.tag}`;
-      document.getElementById("updModalTitle").textContent = `VICE8 ${r.tag}`;
-      document.getElementById("updModalNotes").textContent = r.notes || "";
-      document.getElementById("updModal").classList.add("open");
+      if (!silent) {
+        document.getElementById("updModalTitle").textContent = `VICE8 ${r.tag}`;
+        document.getElementById("updModalNotes").textContent = r.notes || "";
+        document.getElementById("updModal").classList.add("open");
+      }
     }
-  } catch {
-    el.className = "upd-state"; el.textContent = t.no_net;
+  } catch (e) {
+    if (!silent) {
+      const msg = String(e || "").trim();
+      el.className = "upd-state";
+      el.textContent = t.no_net;
+      if (msg) toast(msg.slice(0, 260));
+    }
   }
-};
+}
+document.getElementById("btnUpdate").onclick = () => checkUpdate(false);
 document.getElementById("updInstall").onclick = async () => {
   if (!releaseAssetUrl) return;
   const btn = document.getElementById("updInstall");
@@ -2026,7 +2038,7 @@ document.getElementById("updInstall").onclick = async () => {
     const res = await call("install_launcher_update", { asset_url: releaseAssetUrl });
     if (res && res.updating) {
       document.getElementById("updModal").classList.remove("open");
-      setTimeout(() => call("win_close"), 250);
+      setTimeout(() => call("win_close"), 150);
     }
   } catch (e) {
     btn.disabled = false;
@@ -2057,6 +2069,7 @@ document.getElementById("updOpen").onclick = () => {
     }
     refreshVram();
     setInterval(refreshVram, 4000);
+    setTimeout(() => checkUpdate(true), 2500);
   } catch (e) { toast(String(e)); }
 })();
 </script>

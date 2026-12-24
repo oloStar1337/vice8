@@ -647,6 +647,8 @@ fn runtime_report(p:&Paths)->Result<Value,String>{
 }
 fn bootstrap_runner_if_needed(p: &Paths) -> Result<bool, String> {
     let files_present = p.vice8.join("bin/vice8.exe").is_file()
+        && p.vice8.join("bin/shader-replace").is_dir()
+        && p.vice8.join("bin/D3D12/D3D12Core.dll").is_file()
         && p.dev.join("setup.ps1").is_file()
         && p.launch_ps1.is_file();
     let is_standalone = std::env::var_os("LOCALAPPDATA")
@@ -697,6 +699,18 @@ fn bootstrap_runner_if_needed(p: &Paths) -> Result<bool, String> {
              New-Item -ItemType Directory -Force -Path $dstBinDir | Out-Null; \
              Copy-Item -LiteralPath $srcBin -Destination (Join-Path $dstBinDir 'vice8.exe') -Force \
            }}; \
+           $srcSr=Join-Path $ex 'vice8\\bin\\shader-replace'; \
+           if (Test-Path -LiteralPath $srcSr) {{ \
+             $dstSr=Join-Path $root 'vice8\\bin\\shader-replace'; \
+             New-Item -ItemType Directory -Force -Path $dstSr | Out-Null; \
+             Copy-Item -Path (Join-Path $srcSr '*') -Destination $dstSr -Recurse -Force \
+           }}; \
+           $srcD3d=Join-Path $ex 'vice8\\bin\\D3D12'; \
+           if (Test-Path -LiteralPath $srcD3d) {{ \
+             $dstD3d=Join-Path $root 'vice8\\bin\\D3D12'; \
+             New-Item -ItemType Directory -Force -Path $dstD3d | Out-Null; \
+             Copy-Item -Path (Join-Path $srcD3d '*') -Destination $dstD3d -Recurse -Force \
+           }}; \
            $srcBuild=Join-Path $ex 'vice8\\BUILD.txt'; \
            if (Test-Path -LiteralPath $srcBuild) {{ \
              $dstV8=Join-Path $root 'vice8'; \
@@ -713,8 +727,12 @@ fn bootstrap_runner_if_needed(p: &Paths) -> Result<bool, String> {
          }}"
     );
     let _ = run_ps(&script)?;
-    if !p.vice8.join("bin/vice8.exe").is_file() || !p.dev.join("setup.ps1").is_file() {
-        return Err("Runner bootstrap completed but vice8.exe or setup.ps1 is missing.".into());
+    if !p.vice8.join("bin/vice8.exe").is_file()
+        || !p.vice8.join("bin/shader-replace").is_dir()
+        || !p.vice8.join("bin/D3D12/D3D12Core.dll").is_file()
+        || !p.dev.join("setup.ps1").is_file()
+    {
+        return Err("Runner bootstrap completed but vice8.exe, shader-replace, D3D12Core.dll, or setup.ps1 is missing.".into());
     }
     Ok(true)
 }
@@ -1634,12 +1652,48 @@ fn newer(tag: &str, current: &str) -> bool {
     matches!((parse(tag),parse(current)),(Some(a),Some(b)) if a>b)
 }
 
+fn cleanup_old_updater_files() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let old_path = PathBuf::from(format!("{}.old", exe.to_string_lossy()));
+    if old_path.is_file() {
+        let _ = fs::remove_file(&old_path);
+    }
+}
+
+fn is_valid_update_url(asset_url: &str) -> bool {
+    let expected_prefix = format!("https://github.com/{REPO_SLUG}/releases/download/");
+    if !asset_url.starts_with(&expected_prefix)
+        || asset_url.contains('\'')
+        || asset_url.chars().any(|c| c.is_whitespace())
+    {
+        return false;
+    }
+    let lower = asset_url.to_ascii_lowercase();
+    lower.ends_with(".exe") || lower.ends_with(".zip")
+}
+
 fn check_github_update() -> Result<Value, String> {
     let script = format!(
         "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
-         $r=Invoke-RestMethod -Uri 'https://api.github.com/repos/{REPO_SLUG}/releases/latest' -Headers @{{'User-Agent'='VICE8-Launcher'}} -TimeoutSec 6; \
-         $zip=$r.assets | Where-Object {{ $_.name -match '\\.zip$' }} | Select-Object -First 1; \
-         @{{ tag=[string]$r.tag_name; url=[string]$r.html_url; notes=[string]$r.body; published=[string]$r.published_at; asset_url=[string]$zip.browser_download_url; asset_name=[string]$zip.name }} | ConvertTo-Json -Compress"
+         $repo='{REPO_SLUG}'; \
+         try {{ \
+           $r=Invoke-RestMethod -Uri \"https://api.github.com/repos/$repo/releases/latest\" -Headers @{{'User-Agent'='VICE8-Launcher'}} -TimeoutSec 12; \
+           $exe=$r.assets | Where-Object {{ $_.name -ieq 'VICE8.exe' }} | Select-Object -First 1; \
+           $zip=$r.assets | Where-Object {{ $_.name -match '\\.zip$' }} | Select-Object -First 1; \
+           $pick = if ($exe) {{ $exe }} else {{ $zip }}; \
+           @{{ tag=[string]$r.tag_name; url=[string]$r.html_url; notes=[string]$r.body; published=[string]$r.published_at; asset_url=[string]$pick.browser_download_url; asset_name=[string]$pick.name }} | ConvertTo-Json -Compress \
+         }} catch {{ \
+           $hdr = & \"$env:SystemRoot\\System32\\curl.exe\" -sSI --max-time 12 \"https://github.com/$repo/releases/latest\" 2>$null; \
+           $loc = $hdr | Where-Object {{ $_ -match '^Location:\\s*(.+)$' }} | Select-Object -Last 1; \
+           if ($loc -and ($loc -match '/releases/tag/([^\\s/\\r\\n]+)')) {{ \
+             $tag = $Matches[1].Trim(); \
+             @{{ tag=$tag; url=\"https://github.com/$repo/releases/tag/$tag\"; notes=''; published=''; asset_url=\"https://github.com/$repo/releases/download/$tag/VICE8.exe\"; asset_name='VICE8.exe' }} | ConvertTo-Json -Compress \
+           }} else {{ \
+             throw \
+           }} \
+         }}"
     );
     let out = run_ps(&script)?;
     let mut v: Value = serde_json::from_str(&out).map_err(|e| format!("parse error: {e}"))?;
@@ -1650,63 +1704,120 @@ fn check_github_update() -> Result<Value, String> {
     Ok(v)
 }
 
-fn install_launcher_update(_p: &Paths, asset_url: &str) -> Result<Value, String> {
+fn install_launcher_update(p: &Paths, asset_url: &str) -> Result<Value, String> {
     if is_runner_busy() {
         return Err("Close the runner before updating the launcher.".to_string());
     }
-    let expected_prefix = format!("https://github.com/{REPO_SLUG}/releases/download/");
-    if !asset_url.starts_with(&expected_prefix)
-        || !asset_url.to_ascii_lowercase().ends_with(".zip")
-        || asset_url.contains('\'')
-    {
+    if !is_valid_update_url(asset_url) {
         return Err("Invalid update URL.".to_string());
     }
+    let is_exe = asset_url.to_ascii_lowercase().ends_with(".exe");
     let exe = std::env::current_exe().map_err(|e| format!("current_exe failed: {e}"))?;
     let exe_s = exe.to_string_lossy().replace('\'', "''");
     let pid = std::process::id();
-    let stage_script = format!(
-        "$ErrorActionPreference='Stop'; \
-         [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
-         $tmp=Join-Path $env:TEMP ('vice8-upd-{pid}-' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
-         New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
-         try {{ \
-           $zip=Join-Path $tmp 'release.zip'; \
-           & \"$env:SystemRoot\\System32\\curl.exe\" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 180 --output $zip '{asset_url}'; \
-           if ($LASTEXITCODE) {{ throw 'Download failed.' }}; \
-           $ex=Join-Path $tmp 'ex'; \
-           Expand-Archive -LiteralPath $zip -DestinationPath $ex -Force; \
-           $newExe=Get-ChildItem -LiteralPath $ex -Recurse -File -Filter 'vice8-launcher.exe' | Select-Object -First 1; \
-           if (-not $newExe) {{ throw 'vice8-launcher.exe not found in release archive.' }}; \
-           if ($newExe.Length -lt 512000) {{ throw 'Downloaded launcher binary is unexpectedly small.' }}; \
-           $fs=[IO.File]::OpenRead($newExe.FullName); \
-           try {{ $b=New-Object byte[] 2; [void]$fs.Read($b,0,2) }} finally {{ $fs.Dispose() }}; \
-           if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) {{ throw 'Downloaded file is not a valid Windows executable.' }}; \
-           $staged=Join-Path $tmp 'staged.exe'; \
-           Copy-Item -LiteralPath $newExe.FullName -Destination $staged -Force; \
-           $staged \
-         }} catch {{ \
-           Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; \
-           throw \
-         }}"
-    );
+    let stage_script = if is_exe {
+        format!(
+            "$ErrorActionPreference='Stop'; \
+             [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
+             $tmp=Join-Path $env:TEMP ('vice8-upd-{pid}-' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
+             New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
+             try {{ \
+               $staged=Join-Path $tmp 'staged.exe'; \
+               & \"$env:SystemRoot\\System32\\curl.exe\" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-delay 1 --max-time 180 --output $staged '{asset_url}'; \
+               if ($LASTEXITCODE) {{ throw 'Download failed.' }}; \
+               $fi=Get-Item -LiteralPath $staged -ErrorAction Stop; \
+               if ($fi.Length -lt 512000) {{ throw 'Downloaded launcher binary is unexpectedly small.' }}; \
+               $fs=[IO.File]::OpenRead($staged); \
+               try {{ $b=New-Object byte[] 2; [void]$fs.Read($b,0,2) }} finally {{ $fs.Dispose() }}; \
+               if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) {{ throw 'Downloaded file is not a valid Windows executable.' }}; \
+               $staged \
+             }} catch {{ \
+               Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; \
+               throw \
+             }}"
+        )
+    } else {
+        format!(
+            "$ErrorActionPreference='Stop'; \
+             [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; \
+             $tmp=Join-Path $env:TEMP ('vice8-upd-{pid}-' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()); \
+             New-Item -ItemType Directory -Force -Path $tmp | Out-Null; \
+             try {{ \
+               $zip=Join-Path $tmp 'release.zip'; \
+               & \"$env:SystemRoot\\System32\\curl.exe\" --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 3 --retry-delay 1 --max-time 180 --output $zip '{asset_url}'; \
+               if ($LASTEXITCODE) {{ throw 'Download failed.' }}; \
+               $ex=Join-Path $tmp 'ex'; \
+               Expand-Archive -LiteralPath $zip -DestinationPath $ex -Force; \
+               $newExe=Get-ChildItem -LiteralPath $ex -Recurse -File | Where-Object {{ $_.Name -ieq 'vice8-launcher.exe' -or $_.Name -ieq 'VICE8.exe' }} | Select-Object -First 1; \
+               if (-not $newExe) {{ throw 'Launcher executable not found in release archive.' }}; \
+               if ($newExe.Length -lt 512000) {{ throw 'Downloaded launcher binary is unexpectedly small.' }}; \
+               $fs=[IO.File]::OpenRead($newExe.FullName); \
+               try {{ $b=New-Object byte[] 2; [void]$fs.Read($b,0,2) }} finally {{ $fs.Dispose() }}; \
+               if ($b[0] -ne 0x4D -or $b[1] -ne 0x5A) {{ throw 'Downloaded file is not a valid Windows executable.' }}; \
+               $staged=Join-Path $tmp 'staged.exe'; \
+               Copy-Item -LiteralPath $newExe.FullName -Destination $staged -Force; \
+               $staged \
+             }} catch {{ \
+               Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue; \
+               throw \
+             }}"
+        )
+    };
     let staged_exe = run_ps(&stage_script)?;
     if staged_exe.is_empty() || !Path::new(&staged_exe).is_file() {
         return Err("Failed to stage launcher update.".to_string());
     }
+    let expected_size = fs::metadata(&staged_exe)
+        .map_err(|e| format!("staged metadata failed: {e}"))?
+        .len();
+    let logs_dir = p.vice8.join("logs");
+    let _ = fs::create_dir_all(&logs_dir);
+    let log_path = logs_dir.join("updater.log");
+    let log_s = log_path.to_string_lossy().replace('\'', "''");
     let staged_s = staged_exe.replace('\'', "''");
     let apply_script = format!(
-        "$ErrorActionPreference='SilentlyContinue'; \
-         $target='{exe_s}'; $staged='{staged_s}'; $tmp=Split-Path -Parent $staged; \
-         Wait-Process -Id {pid} -Timeout 15; \
-         Start-Sleep -Milliseconds 300; \
-         for ($i=0; $i -lt 20; $i++) {{ \
-           try {{ Copy-Item -LiteralPath $staged -Destination $target -Force; break }} catch {{ Start-Sleep -Milliseconds 250 }} \
-         }}; \
-         Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target); \
-         Start-Sleep -Milliseconds 500; \
-         Remove-Item -LiteralPath $tmp -Recurse -Force"
+        "$ErrorActionPreference='Stop'; \
+         $target='{exe_s}'; $staged='{staged_s}'; $tmp=Split-Path -Parent $staged; $log='{log_s}'; $bak=\"$target.old\"; $expected={expected_size}; $swapped=$false; \
+         function Write-UpdLog($msg) {{ try {{ Add-Content -LiteralPath $log -Value ((Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ' ' + $msg) -ErrorAction SilentlyContinue }} catch {{}} }}; \
+         try {{ \
+           Wait-Process -Id {pid} -Timeout 20 -ErrorAction SilentlyContinue; \
+           Start-Sleep -Milliseconds 350; \
+           for ($i=0; $i -lt 40; $i++) {{ \
+             try {{ \
+               if (Test-Path -LiteralPath $bak) {{ Remove-Item -LiteralPath $bak -Force -ErrorAction SilentlyContinue }}; \
+               Move-Item -LiteralPath $target -Destination $bak -Force -ErrorAction Stop; \
+               Move-Item -LiteralPath $staged -Destination $target -Force -ErrorAction Stop; \
+               if ((Get-Item -LiteralPath $target -ErrorAction Stop).Length -ne $expected) {{ throw 'Size mismatch after swap' }}; \
+               $swapped=$true; \
+               break \
+             }} catch {{ \
+               if ((-not (Test-Path -LiteralPath $target)) -and (Test-Path -LiteralPath $bak)) {{ \
+                 Move-Item -LiteralPath $bak -Destination $target -Force -ErrorAction SilentlyContinue \
+               }}; \
+               Start-Sleep -Milliseconds 250 \
+             }} \
+           }}; \
+           if (-not $swapped) {{ \
+             if ((-not (Test-Path -LiteralPath $target)) -and (Test-Path -LiteralPath $bak)) {{ \
+               Move-Item -LiteralPath $bak -Destination $target -Force -ErrorAction SilentlyContinue \
+             }}; \
+             Write-UpdLog 'Swap failed after 40 attempts.' \
+           }} \
+         }} catch {{ \
+           Write-UpdLog ('Updater error: ' + $_.Exception.Message) \
+         }} finally {{ \
+           try {{ \
+             if (Test-Path -LiteralPath $target) {{ \
+               Start-Process -FilePath $target -WorkingDirectory (Split-Path -Parent $target) \
+             }} \
+           }} catch {{ \
+             Write-UpdLog ('Relaunch error: ' + $_.Exception.Message) \
+           }}; \
+           Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue \
+         }}"
     );
     Command::new("powershell.exe")
+        .env_remove("PSModulePath")
         .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &apply_script])
         .creation_flags(CREATE_NO_WINDOW)
         .spawn()
@@ -2211,6 +2322,7 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
 
 fn main() {
     ensure_webview2_loader();
+    cleanup_old_updater_files();
     let paths = Arc::new(Paths::detect());
 
     if std::env::args().any(|a| a == "--repair-runtime") {
@@ -2328,4 +2440,37 @@ fn main() {
             _ => {}
         }
     });
+}
+
+#[cfg(test)]
+mod updater_tests {
+    use super::{is_valid_update_url, newer};
+
+    #[test]
+    fn test_newer_semver() {
+        assert!(newer("v1.8.2", "1.8.1"));
+        assert!(newer("2.0.0", "1.9.9"));
+        assert!(!newer("1.8.1", "1.8.1"));
+        assert!(!newer("1.8.0", "1.8.1"));
+        assert!(!newer("invalid", "1.8.1"));
+    }
+
+    #[test]
+    fn test_valid_update_url() {
+        assert!(is_valid_update_url(
+            "https://github.com/oloStar1337/vice8/releases/download/v1.8.2/VICE8.exe"
+        ));
+        assert!(is_valid_update_url(
+            "https://github.com/oloStar1337/vice8/releases/download/v1.8.2/VICE8-v1.8.2-win64-rdna2.zip"
+        ));
+        assert!(!is_valid_update_url(
+            "https://evil.example/oloStar1337/vice8/releases/download/v1.8.2/VICE8.exe"
+        ));
+        assert!(!is_valid_update_url(
+            "https://github.com/oloStar1337/vice8/releases/download/v1.8.2/VICE8.msi"
+        ));
+        assert!(!is_valid_update_url(
+            "https://github.com/oloStar1337/vice8/releases/download/v1.8.2/VICE8'.exe"
+        ));
+    }
 }

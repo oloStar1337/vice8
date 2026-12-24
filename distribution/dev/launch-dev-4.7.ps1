@@ -350,6 +350,10 @@ if ($ABThreads -or $WarmMain) {
         $null = $warm.Handle
         $warm.WaitForExit()
         Write-Host "Warmup exit: $($warm.ExitCode)"
+        if ($warm.ExitCode -ne 0 -and (Test-Path -LiteralPath "$log.err")) {
+            $errTail = (Get-Content -LiteralPath "$log.err" -Tail 8 -ErrorAction SilentlyContinue) -join "`n"
+            if ($errTail) { [Console]::Error.WriteLine($errTail) }
+        }
         exit $warm.ExitCode
     }
     if ($PrepareOnly) {
