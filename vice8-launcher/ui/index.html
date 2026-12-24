@@ -812,6 +812,7 @@
         <div class="pill-group">
           <button class="btn" id="btnPickGameDiag" data-i18n="pick_game_short">Папка игры</button>
           <button class="btn" id="btnRepair" data-i18n="repair">Докачать DLL</button>
+          <button class="btn" id="btnExportLogs" data-i18n="export_logs">Экспорт логов (.zip)</button>
           <button class="btn" id="btnRecheck" data-i18n="recheck">Обновить проверку</button>
         </div>
       </div>
@@ -1043,6 +1044,7 @@ const I18N = {
     vram_release: "Освободить VRAM", vram_hint: "Системные процессы и запущенная игра скрыты и защищены от закрытия.",
     vram_empty: "Нет фоновых приложений с расходом VRAM ≥ 5 МиБ.", vram_safe_tag: "Реком.",
     vram_loading: "Сканирую процессы GPU…", vram_freed_prefix: "Освобождено",
+    export_logs: "Экспорт логов (.zip)", export_logs_ok: "Логи сохранены:",
   },
   en: {
     nav: "NAVIGATION", home: "Home", settings: "Settings", mods: "Mods", diag: "PC Check", saves: "Saves", telemetry: "Telemetry",
@@ -1095,6 +1097,7 @@ const I18N = {
     vram_release: "Free VRAM", vram_hint: "System processes and the running game are hidden and protected.",
     vram_empty: "No background apps using ≥ 5 MiB VRAM.", vram_safe_tag: "Safe",
     vram_loading: "Scanning GPU processes…", vram_freed_prefix: "Freed",
+    export_logs: "Export logs (.zip)", export_logs_ok: "Logs saved:",
   }
 };
 
@@ -1968,6 +1971,18 @@ document.getElementById("btnWelcomePick")?.addEventListener("click", pickGameDir
 document.getElementById("btnPickGameHero").onclick = pickGameDir;
 document.getElementById("btnPickGameDiag").onclick = pickGameDir;
 document.getElementById("btnPickGamePrefs").onclick = pickGameDir;
+document.getElementById("btnExportLogs").onclick = async () => {
+  const btn = document.getElementById("btnExportLogs");
+  btn.disabled = true;
+  try {
+    const res = await call("export_logs_zip");
+    toast(`${I18N[state.lang].export_logs_ok} ${res.path}`);
+  } catch (e) {
+    toast(String(e));
+  } finally {
+    btn.disabled = false;
+  }
+};
 
 document.getElementById("btnRepair").onclick=()=>prepare("repair_runtime");
 document.getElementById("btnPlay").onclick=()=>prepare("launch_game",{

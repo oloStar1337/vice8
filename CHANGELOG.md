@@ -3,6 +3,12 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.8.1] - 2026-12-24
+
+- **Fresh-Install Pre-Warm Fix**: Created `vice8\logs\` before `Start-Process -RedirectStandardOutput logs\prepare-shaders.log` in `launch-dev-4.7.ps1` so `-WarmMain` succeeds on a clean first run.
+- **Pre-Warm Error Tail**: Show the **last** 240 chars of stderr/stdout on failure so `VRAM Guard` table output never hides the actual PowerShell error.
+- **Export Logs (.zip)**: Added a one-click **Export logs (.zip)** button on the **Diagnostics** tab that bundles `system-report.json`, shader pre-warm logs, configs, and the 2 latest run logs onto your Desktop (with Windows username scrubbed to `USER`) and highlights the ZIP in Explorer.
+
 ## [1.8.0] - 2026-12-24
 
 - **Built-in Native VRAM Cleaner**: Replaced the broken external `dev\vram-cleaner.ps1` WPF script with a sleek native `#vramModal` directly inside the launcher.

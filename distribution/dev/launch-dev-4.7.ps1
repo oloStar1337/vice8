@@ -340,7 +340,9 @@ if ($opt['fsr_fg_async'] -eq 'on') { $env:VICE8_FSR_FG_ASYNC = '1' }
 if ($ABThreads -or $WarmMain) {
     if ($ABThreads) { $env:VICE8_THIN_THREADS = $ABThreads }
     if ($WarmAB -or $WarmMain) {
-        $log = Join-Path $stableRoot 'logs\prepare-shaders.log'
+        $logsDir = Join-Path $stableRoot 'logs'
+        New-Item -ItemType Directory -Force $logsDir | Out-Null
+        $log = Join-Path $logsDir 'prepare-shaders.log'
         Write-Host "Offline preparation: $env:VICE8_CACHE_DIR"
         $warm = Start-Process -FilePath $larpExe -WorkingDirectory $runtimeBin -WindowStyle Hidden -PassThru `
             -ArgumentList @('prepare-shaders', "`"$gameDir`"", '--pipelines') `

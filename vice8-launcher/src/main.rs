@@ -1763,7 +1763,9 @@ fn spawn_session(p: &Paths, warm: bool, data: &Value) -> Result<Value, String> {
             } else {
                 out_s.trim()
             };
-            let tail: String = raw.chars().take(220).collect();
+            let chars: Vec<char> = raw.chars().collect();
+            let start = chars.len().saturating_sub(240);
+            let tail: String = chars[start..].iter().collect();
             return Err(if tail.is_empty() {
                 "Shader pre-warm failed. Run Pre-warm cache manually to inspect.".into()
             } else {
@@ -1843,6 +1845,94 @@ fn pick_game_dir(p: &Paths) -> Result<Value, String> {
         "state": get_state_json(p),
         "pc_check": pc_check_json(p),
     }))
+}
+
+fn export_logs_zip(p: &Paths) -> Result<Value, String> {
+    use std::io::Write;
+    use zip::{ZipWriter, write::SimpleFileOptions};
+
+    let out_dir = std::env::var_os("USERPROFILE")
+        .map(|u| PathBuf::from(u).join("Desktop"))
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(|| p._root.clone());
+    let stamp = run_ps("Get-Date -Format 'yyyyMMdd-HHmmss'")
+        .unwrap_or_else(|_| saves::id());
+    let zip_path = out_dir.join(format!("vice8-logs-{stamp}.zip"));
+    let username = std::env::var("USERNAME").unwrap_or_default();
+    let sanitize = |s: &str| -> String {
+        if username.len() >= 2 {
+            s.replace(&username, "USER")
+        } else {
+            s.to_string()
+        }
+    };
+
+    let file = fs::File::create(&zip_path).map_err(|e| format!("create zip: {e}"))?;
+    let mut zw = ZipWriter::new(file);
+    let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+
+    // 1. System report JSON
+    let sys_report = json!({
+        "version": CURRENT_VERSION,
+        "state": get_state_json(p),
+        "vram": get_vram_json(p),
+        "pc_check": pc_check_json(p),
+    });
+    let sys_txt = sanitize(&serde_json::to_string_pretty(&sys_report).unwrap_or_default());
+    zw.start_file("system-report.json", opts).map_err(|e| e.to_string())?;
+    zw.write_all(sys_txt.as_bytes()).map_err(|e| e.to_string())?;
+
+    let add_tail = |zw: &mut ZipWriter<fs::File>, name: &str, path: &Path, max_bytes: usize| {
+        if !path.is_file() {
+            return;
+        }
+        let Ok(bytes) = fs::read(path) else { return };
+        let slice = if bytes.len() > max_bytes {
+            &bytes[bytes.len() - max_bytes..]
+        } else {
+            &bytes[..]
+        };
+        let txt = sanitize(&String::from_utf8_lossy(slice));
+        if zw.start_file(name, opts).is_ok() {
+            let _ = zw.write_all(txt.as_bytes());
+        }
+    };
+
+    // 2. Shader pre-warm logs
+    add_tail(&mut zw, "logs/prepare-shaders.log", &p.prepare_log, 256 * 1024);
+    add_tail(
+        &mut zw,
+        "logs/prepare-shaders.log.err",
+        &p.vice8.join("logs").join("prepare-shaders.log.err"),
+        256 * 1024,
+    );
+
+    // 3. Configs & BUILD.txt
+    add_tail(&mut zw, "config/dev-options-4.7.ini", &p.opt_ini, 64 * 1024);
+    add_tail(&mut zw, "config/settings.ini", &p.game_ini, 64 * 1024);
+    add_tail(&mut zw, "config/BUILD.txt", &p.vice8.join("BUILD.txt"), 16 * 1024);
+
+    // 4. Last 2 run logs
+    if let Ok(rd) = fs::read_dir(&p.runs_dir) {
+        let mut dirs: Vec<PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|d| d.is_dir())
+            .collect();
+        dirs.sort();
+        dirs.reverse();
+        for d in dirs.into_iter().take(2) {
+            let dname = d.file_name().and_then(|n| n.to_str()).unwrap_or("run");
+            add_tail(&mut zw, &format!("runs/{dname}/play.log"), &d.join("play.log"), 256 * 1024);
+            add_tail(&mut zw, &format!("runs/{dname}/play.log.err"), &d.join("play.log.err"), 256 * 1024);
+        }
+    }
+
+    zw.finish().map_err(|e| format!("finish zip: {e}"))?;
+    let _ = Command::new("explorer.exe")
+        .arg(format!("/select,{}", zip_path.to_string_lossy()))
+        .spawn();
+    Ok(json!({ "ok": true, "path": zip_path.to_string_lossy() }))
 }
 
 fn list_vram_apps_json(p: &Paths) -> Result<Value, String> {
@@ -2064,6 +2154,7 @@ fn handle_ipc(p: &Paths, cmd: &str, data: &Value) -> Result<Value, String> {
         }
         "list_vram_apps" => list_vram_apps_json(p),
         "close_vram_apps" => close_vram_apps_json(p, data),
+        "export_logs_zip" => export_logs_zip(p),
         "launch_game" => spawn_session(p, false, data),
         "warm_shaders" => spawn_session(p, true, data),
         "open_folder" => {
