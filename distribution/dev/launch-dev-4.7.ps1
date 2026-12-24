@@ -76,6 +76,7 @@ $opt = @{
     card_budget = 'default'
     wave_lanes = 'default'
     darner_mouse = 'off'
+    fsr_version = 'default'
     fsr_fg_version = '3.1'
     gpu_debug = 'off'
     heap_first_lane = 'default'
@@ -282,6 +283,7 @@ New-Item -ItemType Directory -Force $env:VICE8_CACHE_DIR, $env:VICE8_DATA_DIR | 
 if ($opt['frame_rate'] -ne 'default') { $env:VICE8_FRAME_RATE = $opt['frame_rate'] }
 if ($opt['wave_lanes'] -ne 'default') { $env:VICE8_HOST_MAX_WAVE = $opt['wave_lanes'] }
 if ($opt['darner_mouse'] -eq 'on') { $env:VICE8_MNK = '1' }
+if ($opt['fsr_version'] -and $opt['fsr_version'] -ne 'default') { $env:VICE8_FSR_VERSION = $opt['fsr_version'] }
 if ($opt['fsr_fg_version'] -ne 'default') { $env:VICE8_FSR_FG_VERSION = $opt['fsr_fg_version'] }
 if ($opt['gpu_debug'] -eq 'on') { $env:VICE8_D3D12_DRED = '1' }
 if ($opt['pipeline_wait'] -ne 'full') { $env:VICE8_PIPELINE_WAIT_MS = $opt['pipeline_wait'] }

@@ -877,6 +877,36 @@ fn free(m: &mut Mips, handle: u64) {
     crate::texevents::handle_released(handle);
 }
 
+/// `VICE8_MIP_REPAIR`: on unless `0` or `off`. A growth that missed a piece keeps the complete
+/// texture shown, and a 3D volume growth re-reads every level when a gap could occur.
+/// (VODKA #4020 / vodka-rdna v1.5.0-pre.3, GPL-3.0.)
+fn mip_repair() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        !matches!(
+            std::env::var("VICE8_MIP_REPAIR").ok().as_deref().map(str::trim),
+            Some("0" | "off")
+        )
+    })
+}
+
+/// The levels a change of `r` to those from `first` on brings: those it does not hold. A volume
+/// is read whole, so its change brings every level when a failed or waiting change could leave a
+/// gap between the new levels and those shown.
+fn level_delta(r: &Record, first: u32) -> (u32, u32) {
+    let before = r.target;
+    if mip_repair()
+        && first < before
+        && r.key[0] == D3D12_RESOURCE_DIMENSION_TEXTURE3D.0 as u32
+        && (!r.shown_whole
+            || r.shown.as_ref().is_none_or(|(base, ..)| *base > before)
+            || r.changes.iter().any(|c| c.first > before))
+    {
+        return (first, levels_of(r).max(first));
+    }
+    (first, before.max(first))
+}
+
 /// The in-place handle's level set becomes the levels from `first` on
 /// (fewer than it holds: a growth, whose new levels' reads follow; more: a
 /// drop, with no read). The change is open until [`issued`]; the handle
@@ -891,7 +921,8 @@ pub fn set_levels(handle: u64, first: u32) {
         let Ok(r) = record_in(&mut m.slots, handle) else { return };
         let before = r.target;
         add(if first < before { GROWN } else { SHRUNK }, 1);
-        open_change(&mut m.store, r, first, (first, before.max(first)));
+        let delta = level_delta(r, first);
+        open_change(&mut m.store, r, first, delta);
     });
 }
 
@@ -1953,6 +1984,12 @@ fn complete(store: &mut Store, handle: u64, r: &mut Record, c: Change) {
                 });
             }
         }
+    }
+    // A complete texture stays shown, and stays the source of later copies, where this change
+    // missed a piece. A first 2D upload is shown all the same: there is nothing better.
+    let three_d = layout.desc.dimension == vice8_formats::texture::Dimension::Tex3d;
+    if mip_repair() && (three_d || r.shown_whole) && (!whole || c.first >= layout.desc.mips) {
+        return;
     }
     exchange(handle, r, c.first, shape.clone(), hosted.clone(), ops);
     let hashes = kept_check().then(|| Arc::new(hashes));

@@ -3,6 +3,12 @@
 Changes of this fork (`iceboerg00/larp-amd`) on top of [gamingwithhomie/larp](https://github.com/gamingwithhomie/larp).
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.7.0] - 2026-12-24
+
+- **Shadow Ringing Fix (`VICE8_D16_BIAS`, default ON)**: Scales `DepthBias` by `×256` when the title's 16-bit `D16_S8` depth target is hosted as 24-bit `D24_UNORM_S8_UINT`, eliminating concentric shadow rings around car headlights (ported from `vodka-rdna v1.5.0-pre.3` / `larp-more-better v0.8.1`). Set `VICE8_D16_BIAS=0` to disable.
+- **Incomplete Streamed Mip Protection (`VICE8_MIP_REPAIR`, default ON)**: Keeps the complete texture shown when a streamed mip growth misses a piece, and re-reads all levels of a 3D volume when a gap could occur (ported from VODKA `#4020` / `vodka-rdna v1.5.0-pre.3`). Set `VICE8_MIP_REPAIR=0` to disable.
+- **FSR Version Selector (`fsr_version` / `VICE8_FSR_VERSION`)**: Added a **FSR Version** dropdown in **Parameters → Graphics** (`Auto`, `FSR 3.1.6` for cleaner thin wires & less grain on RDNA 2, `FSR 4.1.2`). Zero shader-cache invalidation.
+
 ## [1.6.0] - 2026-12-24
 
 - **Standalone Single-File `VICE8.exe`**: You can now download and run a single `VICE8.exe` (~2.2 MB) with no extra DLLs or archives required.

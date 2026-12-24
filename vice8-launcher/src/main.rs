@@ -358,6 +358,7 @@ fn get_state_json(p: &Paths) -> Value {
         "even_pacing",
         "perf_overlay",
         "keep_srv_layout",
+        "fsr_version",
     ];
     for k in opt_keys {
         if let Some(v) = opt.get(k) {
@@ -495,6 +496,7 @@ fn save_settings(p: &Paths, data: &Value) -> Result<Value, String> {
                         | "alias_tiled"
                         | "even_pacing"
                         | "perf_overlay"
+                        | "fsr_version"
                 ))
         {
             return Err(format!("Invalid setting {k}"));

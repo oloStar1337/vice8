@@ -1063,6 +1063,7 @@ const FIELD_DEFS = [
   ["frame_rate", "Лимит FPS", "FPS Limit", ["30","40","60","default"], "graphics"],
   ["frame_generation", "Генерация кадров", "Frame Generation", ["off","2x"], "graphics"],
   ["upscaler_mode", "Качество FSR", "FSR Quality", ["native","quality","balanced","performance"], "graphics"],
+  ["fsr_version", "Версия FSR", "FSR Version", ["default","3.1.6","4.1.2"], "graphics"],
   ["upscaler_sharpening", "Резкость", "Sharpening", ["off","0.2","0.4","0.5","0.6","0.8"], "graphics"],
   ["texture_detail", "Детализация текстур", "Texture Detail", ["1 level down","2 levels down"], "graphics"],
   ["motion_blur", "Размытие движения", "Motion Blur", ["off","on"], "graphics"],
@@ -1077,8 +1078,8 @@ const FIELD_DEFS = [
   ["even_pacing", "Ровный вывод кадров", "Even Frame Pacing", ["on","off"], "system"],
 ];
 const VAL_MAP = {
-  ru: {"off":"Выкл.","on":"Вкл.","default":"По умолчанию","native":"Нативное","quality":"Качество","balanced":"Баланс","performance":"Производительность","1 level down":"На уровень ниже","2 levels down":"На два уровня ниже","tlasonly":"Только TLAS","all":"Все структуры","demand":"По запросу","above":"Выше обычного","normal":"Обычный","highest":"Максимальный","mini":"Компактный","large":"Полный"},
-  en: {"off":"Off","on":"On","default":"Default","native":"Native","quality":"Quality","balanced":"Balanced","performance":"Performance","1 level down":"1 level down","2 levels down":"2 levels down","tlasonly":"TLAS only","all":"All structures","demand":"On demand","above":"Above normal","normal":"Normal","highest":"Highest","mini":"Compact","large":"Full"}
+  ru: {"off":"Выкл.","on":"Вкл.","default":"По умолчанию","3.1.6":"FSR 3.1.6 (RDNA 2 · чище на проводах)","4.1.2":"FSR 4.1.2","native":"Нативное","quality":"Качество","balanced":"Баланс","performance":"Производительность","1 level down":"На уровень ниже","2 levels down":"На два уровня ниже","tlasonly":"Только TLAS","all":"Все структуры","demand":"По запросу","above":"Выше обычного","normal":"Обычный","highest":"Максимальный","mini":"Компактный","large":"Полный"},
+  en: {"off":"Off","on":"On","default":"Default","3.1.6":"FSR 3.1.6 (RDNA 2 · cleaner wires)","4.1.2":"FSR 4.1.2","native":"Native","quality":"Quality","balanced":"Balanced","performance":"Performance","1 level down":"1 level down","2 levels down":"2 levels down","tlasonly":"TLAS only","all":"All structures","demand":"On demand","above":"Above normal","normal":"Normal","highest":"Highest","mini":"Compact","large":"Full"}
 };
 const ADV_VALS = ["auto","always","silent","off"];
 
