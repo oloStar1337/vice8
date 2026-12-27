@@ -8,14 +8,23 @@ const LOOKS: u32 = 5;
 const PIECE: usize = 64 << 20;
 const PAGE: usize = 4096;
 
+/// Parses `VICE8_DRIVER_CACHE_TRIM`; defaults on for NVIDIA GPUs only so
+/// non-NVIDIA hosts skip the `VirtualQuery` address-space scan.
+fn parse_switch(raw: Option<&str>, is_nvidia: bool) -> Option<(u64, bool)> {
+    match raw {
+        None => is_nvidia.then_some((60, true)),
+        Some(v) => match v.trim() {
+            "report" => Some((60, false)),
+            "1" => Some((60, true)),
+            s => s.parse::<u64>().ok().filter(|&n| n >= 2).map(|n| (n, true)),
+        },
+    }
+}
+
 /// Seconds between looks and whether views are taken out; `None` off.
 fn switch() -> Option<(u64, bool)> {
-    let v = std::env::var("VICE8_DRIVER_CACHE_TRIM").unwrap_or_else(|_| "1".to_owned());
-    match v.trim() {
-        "report" => Some((60, false)),
-        "1" => Some((60, true)),
-        s => s.parse::<u64>().ok().filter(|&n| n >= 2).map(|n| (n, true)),
-    }
+    let raw = std::env::var("VICE8_DRIVER_CACHE_TRIM").ok();
+    parse_switch(raw.as_deref(), vice8_shader::emit::host_nvidia())
 }
 
 /// Whether a mapped file is the driver's shader cache, by its path as the
@@ -329,5 +338,17 @@ mod tests {
         assert!(!is_driver_cache(
             r"\Device\HarddiskVolume3\Users\x\AppData\Local\D3DSCache\31ef\a.dxcache-shm"
         ));
+    }
+
+    #[test]
+    fn parse_switch_gates_default_on_nvidia_and_honors_explicit_env() {
+        assert_eq!(parse_switch(None, true), Some((60, true)));
+        assert_eq!(parse_switch(None, false), None);
+        assert_eq!(parse_switch(Some("report"), false), Some((60, false)));
+        assert_eq!(parse_switch(Some("1"), false), Some((60, true)));
+        assert_eq!(parse_switch(Some("30"), false), Some((30, true)));
+        assert_eq!(parse_switch(Some("0"), true), None);
+        assert_eq!(parse_switch(Some("off"), true), None);
+        assert_eq!(parse_switch(Some("1"), true), Some((60, true)));
     }
 }

@@ -1040,7 +1040,7 @@ fn wait_for(p: &Arc<Pending>, frame: u64) {
         }
     }
     let started = Instant::now();
-    let here = claim(p);
+    let here = if claim_direct_enabled() { claim_direct(p) } else { claim(p) };
     if here {
         let _noted = crate::stall::doing(crate::stall::Doing::PipelineMake, frame);
         make_here(p);
@@ -1275,6 +1275,40 @@ fn bump(p: &Arc<Pending>) {
 /// - A draw or dispatch whose loss lasts ([`Pending::lasting`]) waits on
 ///   past the frame's wait ([`wait_lasting`]).
 ///
+fn parse_claim_direct(raw: Option<&str>) -> bool {
+    !matches!(
+        raw.map(|v| v.trim().to_ascii_lowercase()).as_deref(),
+        Some("0" | "off" | "false" | "no")
+    )
+}
+
+/// Whether waiting callers claim `NOT_QUEUED` / queued pipelines directly before
+/// low-priority workers (`VICE8_PIPELINE_CLAIM_DIRECT`, default on).
+fn claim_direct_enabled() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| parse_claim_direct(std::env::var("VICE8_PIPELINE_CLAIM_DIRECT").ok().as_deref()))
+}
+
+/// Claims `p` directly for the waiting thread: transitions `NOT_QUEUED -> MAKING`
+/// (incrementing `WAITING`/`PEAK` to keep `finished()` balanced) or
+/// `QUEUED | REQUESTED -> MAKING`.
+fn claim_direct(p: &Pending) -> bool {
+    let _queue = QUEUE.lock().unwrap_or_else(|e| e.into_inner());
+    let state = p.queue_state.load(Ordering::Relaxed);
+    match state {
+        NOT_QUEUED => {
+            p.queue_state.store(MAKING, Ordering::Relaxed);
+            PEAK.fetch_max(WAITING.fetch_add(1, Ordering::Relaxed) + 1, Ordering::Relaxed);
+            true
+        }
+        QUEUED | REQUESTED => {
+            p.queue_state.store(MAKING, Ordering::Relaxed);
+            true
+        }
+        _ => false,
+    }
+}
+
 /// Takes `p` from the queue for the calling thread to make, if it is queued
 /// and no worker has taken it ([`Queue::pop`] passes it over then); whether
 /// it did.

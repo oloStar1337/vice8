@@ -219,6 +219,7 @@ def report(path):
     shown = logs.fmt(logs.avg(st.shown), prec=2)
     native = logs.fmt(logs.avg(st.fps_list), prec=2)
     out = [f"# Заезд {path.name}", "", f"[Логи]({path.resolve().as_uri()}/)", "",
+           "Связано: [[Заезды]] · [[Журнал разработки]]", "",
            f"**{native} FPS** в активных окнах · **{shown} FPS** вывода по всем окнам pictures shown.",
            f"Трансляторов по логу {st.threads or 'н/д'}. Окон с ≥1000 draws/frame — {st.gameplay_samples}.",
            "", "| Метрика | Значение |", "|---|---:|",

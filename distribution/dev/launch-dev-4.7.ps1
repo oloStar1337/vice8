@@ -83,6 +83,7 @@ $opt = @{
     fsr_fg_version = '3.1'
     large_pages = 'off'
     not_zeroed = 'on'
+    pipeline_claim_direct = 'on'
     gpu_debug = 'off'
     heap_first_lane = 'default'
     pipeline_wait = '8'
@@ -292,6 +293,7 @@ if ($opt['fsr_version'] -and $opt['fsr_version'] -ne 'default') { $env:VICE8_FSR
 if ($opt['fsr_fg_version'] -ne 'default') { $env:VICE8_FSR_FG_VERSION = $opt['fsr_fg_version'] }
 if ($opt['large_pages'] -eq 'on') { $env:VICE8_LARGE_PAGES = '1' }
 if ($opt['not_zeroed'] -eq 'off') { $env:VICE8_NOT_ZEROED = '0' }
+if ($opt['pipeline_claim_direct'] -eq 'off') { $env:VICE8_PIPELINE_CLAIM_DIRECT = '0' }
 if ($opt['gpu_debug'] -eq 'on') { $env:VICE8_D3D12_DRED = '1' }
 if ($opt['pipeline_wait'] -ne 'full') { $env:VICE8_PIPELINE_WAIT_MS = $opt['pipeline_wait'] }
 if ($opt['cpu_cores'] -ne 'fast') { $env:VICE8_CORES = $opt['cpu_cores'] }
